@@ -1,0 +1,254 @@
+;; See ./configuration.nix for defcfg
+
+(defvar
+  tap-time   150
+  hold-time  200
+  chord-time 80
+)
+
+(defoverrides
+  (ralt \) (tab)
+  (ralt ;) (esc)
+)
+
+(defchordsv2
+  ([ \) (macro tab)     $chord-time all-released ()
+  (j k) (macro esc)     $chord-time all-released ()
+)
+
+(defvirtualkeys
+  ;; Mouse-mode sticky modifiers
+  mouse-shift lsft
+  mouse-ctrl  lctl
+  mouse-alt   lalt
+  mouse-meta  lmet
+
+  ;; Release mouse modifiers
+  mouse-clear-mods
+    (multi
+      (on-press release-virtualkey mouse-shift)
+      (on-press release-virtualkey mouse-ctrl)
+      (on-press release-virtualkey mouse-alt)
+      (on-press release-virtualkey mouse-meta)
+    )
+
+  ;; Handle Space release without clearing modifiers when transitioning
+  ;; from held mouse mode to toggled mouse mode.
+  mouse-space
+    (switch
+      ((not (layer mouse-mode)))
+        (on-release tap-vkey mouse-clear-mods)
+        break
+    )
+
+  ;; Cleanup after persistent mouse mode is disabled.
+  mouse-disable
+    (on-press tap-vkey mouse-space)
+
+  ;; Persistent mouse-mode layer owner.
+  mouse-toggle
+    (multi
+      (layer-while-held mouse-mode)
+      (on-release tap-vkey mouse-disable)
+    )
+)
+
+(defalias
+  layl   (layer-toggle layers)
+  layn   (layer-toggle numbers)
+
+  num-l   (tap-hold-release $tap-time $hold-time '   @layn)
+  grv-l   (tap-hold-release $tap-time $hold-time grv @layl)
+
+  a-lmt (tap-hold       $tap-time       $hold-time         a              lmet)
+  s-lal (tap-hold       $tap-time       $hold-time         s              lalt)
+  d-lct (tap-hold       $tap-time       $hold-time         d              lctl)
+  f-lsh (tap-hold       $tap-time       $hold-time         f              lsft)
+
+  j-rsh (tap-hold       $tap-time       $hold-time         j              rsft)
+  k-rct (tap-hold       $tap-time       $hold-time         k              rctl)
+  l-ral (tap-hold       $tap-time       $hold-time         l              ralt)
+  ;-rmt (tap-hold       $tap-time       $hold-time         ;              rmet)
+
+  ret   (tap-hold-press $tap-time       $hold-time         ret            rctl)
+  cap   (tap-hold-press $tap-time       $hold-time         esc            lctl)
+  esc   caps
+)
+
+(defalias
+  bas   (multi
+    (layer-switch base-layer)
+    (push-msg "layer:base-layer:activated")
+  )
+
+  hrw   (multi
+    (layer-switch homerow-kbd)
+    (push-msg "layer:homerow-kbd:activated")
+  )
+
+  ;; Toggle persistent mouse-mode ownership.
+  mtog (on-press toggle-virtualkey mouse-toggle)
+)
+
+(defalias
+  space-mmt
+    (tap-hold-release $tap-time $hold-time spc
+      (multi (layer-while-held mouse-mode) (on-release tap-vkey mouse-space))
+    )
+
+  ;; Sticky modifiers
+  msh (on-press press-virtualkey mouse-shift)
+  mct (on-press press-virtualkey mouse-ctrl)
+  mal (on-press press-virtualkey mouse-alt)
+  mmt (on-press press-virtualkey mouse-meta)
+
+  ;; Mouse buttons: clear sticky modifiers after release.
+  mcl (multi mlft (on-release tap-vkey mouse-clear-mods))
+  mcr (multi mrgt (on-release tap-vkey mouse-clear-mods))
+  mcm (multi mmid (on-release tap-vkey mouse-clear-mods))
+
+  ;; Accelerated mouse movement
+  mmu (movemouse-accel-up    5 210 1 9)
+  mml (movemouse-accel-left  5 210 1 9)
+  mmd (movemouse-accel-down  5 210 1 9)
+  mmr (movemouse-accel-right 5 210 1 9)
+
+  ;; Scrolling
+  mwl (mwheel-left  20 60)
+  mwr (mwheel-right 20 60)
+  mwd (mwheel-down  30 60)
+  mwu (mwheel-up    30 60)
+
+  ;; Precise movement layer
+  mslow (layer-while-held mouse-slow)
+
+  su (movemouse-up    20 4)
+  sl (movemouse-left  20 4)
+  sd (movemouse-down  20 4)
+  sr (movemouse-right 20 4)
+)
+
+(defsrc
+  esc     f1      f2      f3      f4      f5      f6      f7      f8      f9      f10     f11     f12
+  grv     1       2       3       4       5       6       7       8       9       0       -       =       bspc
+  tab     q       w       e       r       t       y       u       i       o       p       [       ]       \
+  caps    a       s       d       f       g       h       j       k       l       ;       '       ret
+  lsft    z       x       c       v       b       n       m       ,       .       /       rsft    up
+  lctl    lmet    lalt                    spc                     ralt    rmet    rctl    left    down    right
+)
+
+(deflayer base-layer
+  @esc    _       _       _       _       _       _       _       _       _       _       _       _
+  @grv-l  _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       _       _       _       _       _       _       _       _       _       _       _       _       _
+  @cap    _       _       _       _       _       _       _       _       _       _       @num-l   @ret
+  _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       _       _                       @space-mmt              _       _       _       _       _       _
+)
+
+(deflayer homerow-kbd
+  _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       _       _       _       _       _       _       _       _       _       _       _       _       _
+  @cap    @a-lmt  @s-lal  @d-lct  @f-lsh  _       _       @j-rsh  @k-rct  @l-ral  @;-rmt  @num-l  @ret
+  _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       _       _                       _                       _       _       _       _       _       _
+)
+
+(deflayer numbers
+  _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       1       2       3       _       _       _       _       _       _       _       _       _       _
+  _       4       5       6       _       _       _       _       _       _       _       _       _
+  _       7       8       9       _       _       _       _       _       _       _       _       _
+  _       _       0                       _                       _       _       _       _       _       _
+)
+
+;; Mouse mode
+;;
+;; Movement:   E S D F
+;; Buttons:    J K M
+;; Modifiers:  A G T Q
+;; Scroll:     W R I O
+;; Precision:  Hold L
+(deflayer mouse-mode
+  _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       _       _       _       _       _       _       _       _       _       _       _       _       _
+;;tab     q       w       e       r       t       y       u       i       o       p       [       ]       \
+  _       @mmt    @mwl    @mmu    @mwr    @mal    _       _       @mwd    @mwu    _       _       _       _
+;;caps    a       s       d       f       g       h       j       k       l       ;       '       ret
+  _       @msh    @mml    @mmd    @mmr    @mct    _       @mcl    @mcr    @mslow  _       _       _
+  _       _       _       _       _       _       _       @mcm    pgup    pgdn    _       _       _
+  _       _       _       enter                   _       _       _       _       _       _
+)
+
+(deflayer mouse-slow
+  _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       _       _       @su     _       _       _       _       _       _       _       _       _       _
+  _       _       @sl     @sd     @sr     _       _       _       _       _       _       _       _
+  _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       _       _                       _                       _       _       _       _       _       _
+)
+
+(deflayer layers
+  _       _       _       _       _       _       _       _       _       _       _       _       _
+;;`       1       2       3       4       5       6
+  _       lrld    sldr    @bas    @hrw    @clk    @mtog   _       _       _       _       _       _       _
+  _       _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       _       _       _       _       _       _       _       _       _       _       _       _
+  _       _       _                       _                       _       _       _       _       _       _
+)
+
+;; ============================================================================
+;; Auto-clicker (cross-platform, pure kanata implementation)
+;; ============================================================================
+;; Toggle with a key to start/stop auto-clicking.
+;; Uses macro-repeat which clicks while the virtual key is held.
+
+(defvirtualkeys
+  ;; State tracker for auto-clicker
+  click-active XX
+  ;; The actual clicking action - repeats left click every 100ms while held
+  click-action (macro-repeat 100 mltp)
+)
+
+(defalias
+  ;; Toggle auto-clicker on/off, with feedback messages
+  clk (switch
+    ((input virtual click-active))
+      (multi
+        (on-press release-virtualkey click-active)
+        (on-press release-virtualkey click-action)
+        (push-msg "Auto-clicker deactivated")
+      )
+      break
+    ()
+      (multi
+        (on-press press-virtualkey click-active)
+        (on-press press-virtualkey click-action)
+        (push-msg "Auto-clicker activated")
+      )
+      break
+  )
+)
+
+;; ============================================================================
+
+(deftemplate abbrev (vk-name input-keys output)
+  (deffakekeys $vk-name $output)
+  (defseq $vk-name $input-keys)
+)
+
+(t! abbrev "chaitanyarp4@gmail.com" (c m a i l) (macro c h a i t a n y a r p kp4 S-2 g m a i l . c o m))
+(t! abbrev "dubakulasaivenkatachaitanya.22.cse@anits.edu.in" (d m a i l) (macro
+	d u b a k u l a s a i v e n k a t a c h a i t a n y a . kp2 kp2 . c s e S-2 a n i t s . e d u . i n
+))
+(t! abbrev "9502543064" (p h o n e) (macro kp9 kp5 kp0 kp2 kp5 kp4 kp3 kp0 kp6 kp4))
+(t! abbrev "Dubakula Sai Venkata Chaitanya" (n a m e) (macro
+	S-d u b a k u l a spc S-s a i spc S-v e n k a t a spc S-c h a i t a n y a
+))
+
+;; ============================================================================
+;; vim: set ft=lisp

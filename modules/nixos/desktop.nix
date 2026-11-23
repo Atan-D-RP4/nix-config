@@ -1,102 +1,154 @@
-{ config, pkgs, ... }:
-
 {
-  # Desktop environment (adjust based on your needs)
-  # Option 1: Hyprland (Wayland)
-  programs.hyprland = {
-    enable = true;
-    xwayland.enable = true;
+  config,
+  lib,
+  pkgs,
+  inputs,
+  ...
+}: let
+  lua = pkgs.luajitPackages;
+in {
+  # === Desktop baseline (Wayland / niri / DMS) ===
+
+  programs.niri.enable = true;
+  programs.niri.useNautilus = false;
+
+  programs.dms-shell.enable = true;
+
+  # Use the same DMS build as the deployed host (the flake pins the stable
+  # branch; nixpkgs' dms-shell can lag behind).
+  programs.dms-shell.package = inputs.dms.packages.${pkgs.stdenv.hostPlatform.system}.default;
+
+  # The NixOS dms.service is the Nix-owned launcher for DMS.  The niri config
+  # used to be authored here and started DMS through app2unit; that config is
+  # no longer owned by nix, so a machine-local niri config may still launch
+  # DMS as well.  If it does, DMS can start twice in the session; the Nix side
+  # cannot detect or suppress that override, so this remains an explicit
+  # caveat rather than a guarantee.
+  programs.dms-shell.systemd.enable = true;
+
+  # Layer-shell hints for the DMS surfaces.  Set on the user unit so the
+  # systemd-managed instance gets them, and (below) in the session so other
+  # launchers inherit the same values.
+  systemd.user.services.dms.environment = {
+    DMS_DANKBAR_LAYER = "overlay";
+    DMS_POPOUT_LAYER = "overlay";
+    DMS_MODAL_LAYER = "overlay";
+    DMS_OSD_LAYER = "overlay";
+    DMS_NOTIFICATION_LAYER = "overlay";
   };
 
-  # Option 2: KDE Plasma
-  # services.desktopManager.plasma6.enable = true;
-
-  # Option 3: GNOME
-  # services.xserver.desktopManager.gnome.enable = true;
-
-  # Display manager
-  services.displayManager.sddm = {
+  # The native DMS Greeter module (from the dms-greeter flake) manages
+  # greetd. Do not add a separate services.greetd/tuigreet session alongside
+  # it.
+  programs.dms-greeter = {
     enable = true;
-    wayland.enable = true;
+    compositor.name = "niri";
   };
 
-  # X11
-  services.xserver = {
+  # Preserve the PATH imported by niri-session for the Niri user service.
+  systemd.user.services.niri.enableDefaultPath = false;
+
+  services.libinput.enable = true;
+
+  # Let the graphical session access the touchpad (deployed-host parity).
+  services.udev.extraRules = ''
+    SUBSYSTEM=="input", ATTRS{name}=="*Touchpad*", TAG+="uaccess"
+  '';
+
+  # Kernel module + udev rule + uinput group for the system-wide kanata
+  # service configured in hosts/nixos-x550jx/configuration.nix.
+  hardware.uinput.enable = true;
+
+  hardware.bluetooth = {
     enable = true;
-    layout = "gb";
-    xkbVariant = "";
+    powerOnBoot = false;
   };
 
-  # Audio
+  hardware.graphics = {
+    enable = true;
+    enable32Bit = true;
+  };
+
+  services.pulseaudio.enable = false;
   services.pipewire = {
     enable = true;
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    # jack.enable = true;
   };
 
-  # Bluetooth
-  hardware.bluetooth = {
-    enable = true;
-    powerOnBoot = true;
-  };
-
-  # Graphics
-  hardware.graphics = {
-    enable = true;
-  };
-
-  # NVIDIA (if applicable)
-  # hardware.nvidia = {
-  #   modesetting.enable = true;
-  #   powerManagement.enable = false;
-  #   powerManagement.finegrained = false;
-  #   open = false;
-  #   nvidiaSettings = true;
-  #   package = config.boot.kernelPackages.nvidiaPackages.stable;
-  # };
-
-  # Fonts
-  fonts = {
-    packages = with pkgs; [
-      noto-fonts
-      noto-fonts-cjk-sans
-      noto-fonts-emoji
-      liberation_ttf
-      fira-code
-      fira-code-symbols
-      mplus-outline-fonts
-      dina-font
-      proggyfonts
-      (pkgs.nerd-fonts.jetbrains-mono)
-      (pkgs.nerd-fonts.fira-code)
-    ];
-    fontDir.enable = true;
-  };
-
-  # Screen sharing
-  xdg.portal = {
-    enable = true;
-    extraPortals = [ pkgs.xdg-desktop-portal-hyprland ];
-  };
-
-  # Environment variables for Wayland
-  environment.sessionVariables = {
-    QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
-    XDG_CURRENT_DESKTOP = "Hyprland";
-    XDG_SESSION_TYPE = "wayland";
-    XDG_SESSION_DESKTOP = "Hyprland";
-    GDK_BACKEND = "wayland,x11";
-    QT_QPA_PLATFORM = "wayland;xcb";
-    SDL_VIDEODRIVER = "wayland";
-    CLUTTER_BACKEND = "wayland";
-  };
-
-  # Polkit (for privilege escalation prompts)
+  security.rtkit.enable = true;
   security.polkit.enable = true;
 
-  # Thunar file manager
+  services.thermald.enable = pkgs.stdenv.hostPlatform.isx86;
+  services.power-profiles-daemon.enable = true;
+  services.upower.enable = true;
+  services.fwupd.enable = true;
+  services.printing.enable = true;
+  services.udisks2.enable = true;
+
+  # GNOME portal backend for screencasting; GTK for the file chooser.
+  xdg.portal = {
+    enable = true;
+    extraPortals = with pkgs; [
+      xdg-desktop-portal-gnome
+      xdg-desktop-portal-gtk
+    ];
+
+    config.niri = {
+      default = [
+        "gnome"
+        "gtk"
+      ];
+      "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
+    };
+  };
+
+  fonts.packages = with pkgs; [
+    maple-mono.truetype
+    maple-mono.NF-unhinted
+    maple-mono.CN
+    nerd-fonts.jetbrains-mono
+    nerd-fonts.symbols-only
+  ];
+
   programs.thunar.enable = true;
   services.tumbler.enable = true;
+  services.gvfs.enable = true;
+
+  # niri's init.kdl uses app2unit to launch apps and its Lua IPC scripts need
+  # luajit + dkjson + luv. Portals are systemd units on NixOS, so the niri
+  # config guards the Arch-only /usr/lib spawns.
+  environment.sessionVarwables = {
+    NIXOS_OZONE_WL = "1";
+    NIX_PAGER = "cat";
+
+    TERMINAL = "kitty";
+    BROWSER = "zen-beta";
+
+    # The niri config is machine-local now; its Lua IPC scripts need luajit +
+    # dkjson + luv.  Portals are systemd units on NixOS, so any Arch-only
+    # /usr/lib spawns must be guarded in that config.
+    LUA_PATH = "${lua.dkjson}/share/lua/5.1/?.lua;${lua.dkjson}/share/lua/5.1/?/init.lua;;";
+    LUA_CPATH = "${lua.luv}/lib/lua/5.1/?.so;;";
+  };
+
+  environment.systemPackages = with pkgs; [
+    kitty
+    zellij
+    xwayland-satellite
+    app2unit
+    luajit
+    udiskie
+    easyeffects
+    mpv
+    zathura
+    imv
+    rg
+    fd
+    ffmpeg
+    btop
+    fastfetch
+    mesa-demos
+  ];
 }

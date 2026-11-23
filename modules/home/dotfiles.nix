@@ -1,43 +1,47 @@
-{ config, pkgs, lib, ... }:
-
-let
-  dotfiles = "/home/atan/dotfiles";
-in
 {
-  # === CORE: files not managed by specific program modules ===
+  config,
+  lib,
+  ...
+}: {
+  # === Core XDG files ===
+  # Everything here is generated natively by Home Manager. No repo paths are
+  # referenced, so the nix/ tree stays self-contained.
 
-  # XDG directories
-  xdg = {
+  xdg.enable = true;
+
+  # Home Manager owns ~/.config/user-dirs.dirs. The repo's core/shell/user-dirs
+  # file is the Arch/dotty equivalent; on NixOS the same paths are declared
+  # here so they are generated rather than linked.
+  xdg.userDirs = {
     enable = true;
-    mimeApps = {
-      enable = true;
-      defaultApplications = {
-        "text/html" = "firefox.desktop";
-        "x-scheme-handler/http" = "firefox.desktop";
-        "x-scheme-handler/https" = "firefox.desktop";
-        "application/pdf" = "zathura.desktop";
-        "image/png" = "imv.desktop";
-        "image/jpeg" = "imv.desktop";
-        "video/mp4" = "mpv.desktop";
-        "inode/directory" = "thunar.desktop";
-      };
+    createDirectories = true;
+    setSessionVariables = true;
+
+    desktop = "${config.home.homeDirectory}/Desktop";
+    documents = "${config.home.homeDirectory}/Documents";
+    download = "${config.home.homeDirectory}/Downloads";
+    music = "${config.home.homeDirectory}/Media/music";
+    pictures = "${config.home.homeDirectory}/Media/images";
+    videos = "${config.home.homeDirectory}/Media/videos";
+    publicShare = "${config.home.homeDirectory}/Public";
+    templates = "${config.home.homeDirectory}/Templates";
+
+    extraConfig = {
+      TEMP = "${config.home.homeDirectory}/.local/temp";
+      GAMES = "${config.home.homeDirectory}/Media/games";
+      BIN = "${config.home.homeDirectory}/.local/bin";
+      LIB = "${config.home.homeDirectory}/.local/lib";
+      MEDIA = "${config.home.homeDirectory}/Media/server";
     };
   };
 
-  # Core dotfiles — symlink from dotfiles repo
+  # Keep user binaries in ~/.local/bin, not ~/bin.
+  xdg.binHome = "${config.home.homeDirectory}/.local/bin";
+
+  # Use ~/.config and ~/.local/share for third-party apps where possible.
+  home.preferXdgDirectories = true;
+
   xdg.configFile = {
-    # Shell env (symlink, not inline)
-    "shenv".source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/core/shell/shenv";
-    "user-dirs.dirs".source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/core/shell/user-dirs";
-
-    # lf file manager — SYMLINK existing config
-    "lf/lfrc".source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/prog/lf/lfrc";
-
-    # ranger — SYMLINK existing config
-    "ranger/rangerrc".source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/prog/ranger/rangerrc";
-    "ranger/commands.py".source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/prog/ranger/commands.py";
-
-    # ripgrep — SYMLINK or inline
     "ripgrep/config".text = ''
       --smart-case
       --hidden
@@ -47,63 +51,69 @@ in
       --glob '!.venv/'
       --glob '!result'
     '';
-
-    # direnv — SYMLINK existing config
-    "direnv/direnvrc".source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/prog/direnv/direnvrc";
   };
 
-  # Home directory files
-  home.file = {
-    # Python startup
-    ".pythonstartup".text = ''
-      import atexit
-      import os
-      import readline
+  home.file.".pythonstartup".text = ''
+    import atexit
+    import os
+    import readline
 
-      readline.parse_and_bind("tab: complete")
+    readline.parse_and_bind("tab: complete")
 
-      history = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "python", "history")
-      os.makedirs(os.path.dirname(history), exist_ok=True)
+    history = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "python", "history")
+    os.makedirs(os.path.dirname(history), exist_ok=True)
 
-      try:
-          readline.read_history_file(history)
-      except FileNotFoundError:
-          pass
+    try:
+        readline.read_history_file(history)
+    except FileNotFoundError:
+        pass
 
-      def save_history():
-          readline.write_history_file(history)
+    def save_history():
+        readline.write_history_file(history)
 
-      atexit.register(save_history)
-    '';
-  };
-
-  # XDG env vars
-  home.sessionVariables = {
-    XDG_CONFIG_HOME = "${config.home.homeDirectory}/.config";
-    XDG_DATA_HOME = "${config.home.homeDirectory}/.local/share";
-    XDG_CACHE_HOME = "${config.home.homeDirectory}/.cache";
-    XDG_STATE_HOME = "${config.home.homeDirectory}/.local/state";
-    XDG_BIN_HOME = "${config.home.homeDirectory}/.local/bin";
-    XDG_DEV_HOME = "${config.home.homeDirectory}/Dev";
-    XDG_TEMP_DIR = "${config.home.homeDirectory}/.tmp";
-    XDG_GAMES_DIR = "${config.home.homeDirectory}/Games";
-  };
-
-  # Create directories
-  home.activation.createXdgDirs = ''
-    mkdir -p $HOME/.cache $HOME/.config $HOME/.local/share $HOME/.local/state $HOME/.local/bin
-    mkdir -p $HOME/Dev $HOME/.tmp $HOME/Games
-    mkdir -p $HOME/Documents $HOME/Downloads $HOME/Music $HOME/Pictures $HOME/Videos $HOME/Desktop
+    atexit.register(save_history)
   '';
 
-  # Fonts
+  # === Dotfiles-specific XDG variables (the rest are managed by HM) ===
+
+  home.sessionVariables = {
+    XDG_BIN_DIR = "${config.home.homeDirectory}/.local/bin";
+    XDG_DEV_HOME = "${config.home.homeDirectory}/Develop";
+    XDG_LIB_HOME = "${config.home.homeDirectory}/.local/lib";
+    XDG_MEDIA_HOME = "${config.home.homeDirectory}/Media/server";
+
+    MAIL = "${config.home.homeDirectory}/Documents/mail";
+    MAILDIR = "${config.home.homeDirectory}/Documents/mail";
+    LEDGER_FILE = "${config.home.homeDirectory}/Documents/ledger/main.journal";
+  };
+
+  home.activation.createXdgDirs = lib.hm.dag.entryAfter ["writeBoundary"] ''
+    mkdir -p $HOME/.cache
+    mkdir -p $HOME/.config
+    mkdir -p $HOME/.config/npm
+    mkdir -p $HOME/.local/share
+    mkdir -p $HOME/.local/state
+    mkdir -p $HOME/.local/bin
+    mkdir -p $HOME/.local/lib
+    mkdir -p $HOME/Develop
+    mkdir -p $HOME/.local/temp
+    mkdir -p $HOME/Media/games
+    mkdir -p $HOME/Media/server
+    mkdir -p $HOME/Documents/mail
+    mkdir -p $HOME/Documents/ledger
+  '';
+
   fonts.fontconfig = {
     enable = true;
     defaultFonts = {
-      monospace = [ "JetBrains Mono" "Fira Code" ];
-      sansSerif = [ "Noto Sans" "Liberation Sans" ];
-      serif = [ "Noto Serif" "Liberation Serif" ];
-      emoji = [ "Noto Color Emoji" ];
+      monospace = [
+        "Maple Mono"
+        "JetBrainsMono Nerd Font Mono"
+        "Noto Sans Mono"
+      ];
+      sansSerif = ["Noto Sans" "Liberation Sans"];
+      serif = ["Noto Serif" "Liberation Serif"];
+      emoji = ["Noto Color Emoji"];
     };
   };
 }

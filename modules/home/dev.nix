@@ -1,81 +1,200 @@
-{ config, pkgs, ... }:
-
-let
-  dotfiles = "/home/atan/dotfiles";
-in
 {
-  # === HYBRID: symlink existing configs, migrate to native HM as needed ===
+  config,
+  lib,
+  pkgs,
+  ...
+}: {
+  # === Git: native Home Manager config (stable, not iterated live) ===
 
-  # Git — SYMLINK existing gitconfig (202 lines, complex)
   programs.git = {
-    enable = true;
-    # SYMLINK: keep your existing config
-    extraConfig = builtins.fromTOML (builtins.readFile "${dotfiles}/prog/git/gitconfig");
-    # NATIVE: uncomment when ready to own in Nix
-    # userName = "Atan-D-RP4";
-    # userEmail = "atan@example.com";
-    # extraConfig = {
-    #   init.defaultBranch = "main";
-    #   pull.rebase = true;
-    #   push.autoSetupRemote = true;
-    #   core.editor = "nvim";
-    # };
-    # aliases = {
-    #   s = "status";
-    #   l = "log --oneline --graph --decorate";
-    # };
-    # ignores = [ ".DS_Store" "*.swp" "result" ];
-  };
+      enable = true;
 
-  # Git — delta for diff viewing
-  programs.git = {
-    extraConfig = {
-      delta = {
-        enable = true;
-        options = {
-          line-numbers = true;
-          side-by-side = true;
-          navigate = true;
-          syntax-theme = "Catppuccin Mocha";
+      lfs.enable = true;
+
+      settings = {
+        user = {
+          name = "Chaitanya Dubakula";
+          email = "chaitanyarp4@gmail.com";
+          signingkey = "~/.ssh/id_ed25519.pub";
         };
+
+        init.defaultBranch = "master";
+
+        # Convert CRLF to LF when commiting changes back. Useful for when you clone
+        # a repo on windows, make changes and try to commit it back without the CRLF
+        # line endings showing up as changes.
+        core = {
+          autocrlf = "input";
+          compression = 9;
+          preloadindex = true;
+          whitespace = "error";
+        };
+
+        # GitHub SSH URL.
+        url = {
+          "git@github.com:Atan-D-RP4/".insteadOf = "gha:";
+          "git@github.com:".insteadOf = "gh>:";
+        };
+
+        status = {
+          branch = true;
+          showUntrackedFiles = "all";
+          showStash = true;
+        };
+
+        diff = {
+          context = 1;
+          renames = true;
+          mnemonicPrefix = true;
+          colorMoved = "plain";
+          algorithm = "histogram";
+          wordDiff = "always";
+          tool = "nvimdiff";
+          # Auto decrypt gpg encrypted files when inspecting diffs.
+          "gpg".textconv = "gpg --no-tty --decrypt";
+        };
+
+        fetch = {
+          # Automatically fetch checked-out submodules when fetching the parent repo.
+          recurseSubmodules = "on-demand";
+          prune = true;
+          pruneTags = true;
+          all = true;
+        };
+
+        push = {
+          # Automatically push checked-out submodules when pushing the parent repo.
+          recurseSubmodules = "on-demand";
+          autoSetupRemote = true;
+          followTags = true;
+          default = "simple";
+          pushOption = "force-with-lease";
+        };
+
+        pull = {
+          # Prevent merge conflicts when running [[man:git-pull][git pull]], just failing the pull
+          # altogether but keeping the newly fetched changes ready for a following merge or rebase.
+          default = "current";
+          ff = "only";
+          rebase = true;
+        };
+
+        rebase = {
+          # Automatically rebase any changes when pulling from a remote repository.
+          autostash = true;
+          autosquash = true;
+          interactive = "preserve";
+          backend = "merge";
+          rebaseMerges = true;
+          missingCommitsCheck = "warn";
+          autoupdate = true;
+          updateRefs = true;
+        };
+
+        merge.conflictstyle = "zdiff3";
+
+        rerere = {
+          enabled = true;
+          autoupdate = true;
+        };
+
+        format.coverletter = "auto";
+        column.ui = "auto";
+        color.ui = "auto";
+        branch.sort = "-committerdate";
+        tag.sort = "version:refname";
+        remote.origin.fetch = "+refs/heads/*:refs/remotes/origin/*";
+
+        sendemail = {
+          # Mailing lists work through old school E-Mail :sunglasses:.
+
+          # You pull, edit, commit, rebase, merge etc. code just like you would normally but
+          # to submit patches upstream you have to email them as a set of patch-series through
+          # the [[man:git-send-email][git send-email]] command. This will send an initial message for the first patch
+          # (or a cover-letter) and then send the remaining messages as replies to that initial
+          # message. Developers on the mailing list will respond to each patch individually and
+          # when ready rebase the patch series onto the repository.
+
+          # When creating a follow up set of patches you should export the patch-set with the
+          # reroll-count argument to increment the patch:
+          #   git format-patch --reroll-count=2 HEAD -- outputfile.patch
+          # You should then find the email chain tracking your pull request and select the raw
+          # Message-ID field and supply this as the --in-reply-to argument to git-send-email to
+          # continue the message chain. For example:
+          #   git send-email --to 62994@debbugs.gnu.org -v2 --in-reply-to='<handler.62994.B.168208734930664.ack@debbugs.gnu.org>' *.patch
+
+          # See also [[https://git-send-email.io][git-send-email.io]].
+
+          # Don't force reviewing and annotating each patch before sending.
+          annotate = false;
+
+          # smtpuser = mohkale
+          # from = mohkale@kisara.moe
+          # smtpserver = mail.kisara.moe
+          # smtpencryption = tls
+          # smtpserverport = 587
+          # SMTP server configuration for kisara.
+
+          # smtpuser = USERNAME@gmail.com
+          # from = USERNAME@gmail.com
+          # smtpserver = smtp.gmail.com
+          # smtpencryption = tls
+          # smtpserverport = 587
+          # SMTP server configuration for GMail.
+        };
+
+        credential."mail.kisara.moe".helper = "store";
+        credential."smtp.gmail.com".helper = "store";
+
+        alias = {
+          c = "commit";
+          s = "status -s";
+          a = "add";
+          b = "branch";
+          cl = "!dot-git-clone";
+          d = "diff";
+          l = "log --oneline --pretty=format:'%C(bold blue)%h%Creset %C(bold green)(%ar)%Creset %C(bold red)%d%Creset %s %C(dim white)<%an>%Creset' --abbrev-commit";
+          ch = "checkout";
+          pushf = "push --force-with-lease";
+          rcls = "config --list";
+          unstage = "reset HEAD --";
+          undo = "reset HEAD~";
+          z = "!git-fzlog";
+          permission-reset = "!git diff -p -R | grep -E \"^(diff|(old|new) mode)\" | git apply";
+        };
+
+        # Optional per-user identity/remote snippets; Git ignores absent files.
+        # None are read from the dotfiles checkout by this flake.
+        include.path = [
+          "config.d/github"
+          "config.d/gitlab"
+          "config.d/local"
+        ];
       };
+    };
+
+  # Delta is wired into git by Home Manager (core.pager + interactive diff
+  # filter); do not also set git's own delta settings.
+  programs.delta = {
+    enable = true;
+    enableGitIntegration = true;
+    options = {
+      line-numbers = true;
+      side-by-side = true;
+      navigate = true;
+      syntax-theme = "Catppuccin Mocha";
     };
   };
 
-  # LazyGit — native
-  programs.lazygit = {
+  programs.gh = {
     enable = true;
-    settings = {
-      gui = {
-        theme = {
-          activeBorderColor = [ "#89b4fa" "bold" ];
-          inactiveBorderColor = [ "#a6adc8" ];
-          searchingActiveBorderColor = [ "#f9e2af" "bold" ];
-          selectedLineBgColor = [ "#313244" ];
-          cherryPickedCommitFgColor = [ "#89b4fa" ];
-          cherryPickedCommitBgColor = [ "#45475a" ];
-        };
-        showIcons = true;
-      };
-    };
+    gitCredentialHelper.enable = true;
   };
 
-  # Tmux — SYMLINK existing tmuxrc (440 lines, complex)
-  programs.tmux = {
-    enable = true;
-    # SYMLINK: keep your existing config
-    extraConfig = builtins.readFile "${dotfiles}/prog/tmux/tmuxrc";
-    # NATIVE: uncomment when ready
-    # keyMode = "vi";
-    # mouse = true;
-    # terminal = "tmux-256color";
-    # historyLimit = 50000;
-    # plugins = with pkgs.tmuxPlugins; [ sensible vim-tmux-navigator tmux-fzf ];
-  };
+  # === Development packages ===
 
-  # Development packages
   home.packages = with pkgs; [
-    # Languages
+    zellij
     python3
     nodejs
     go
@@ -83,70 +202,60 @@ in
     rustc
     rust-analyzer
 
-    # Build tools
     gcc
     gnumake
     cmake
     pkg-config
 
-    # Package managers
-    npm
-    yarn
-    pip
-    poetry
-
-    # Version control
     lazygit
     delta
+    gh
 
-    # Containers
-    docker
-    docker-compose
+    # docker-compose
 
-    # Databases
     sqlite
-    postgresql
-
-    # API tools
-    curl
-    httpie
+    # httpie
     jq
-    yq-go
+    # yq-go
 
-    # Documentation
-    pandoc
-    typst
-
-    # Misc
     shellcheck
     shfmt
-    nodePackages.prettier
     stylua
   ];
 
-  # Docker Compose completion
-  programs.bash.initExtra = ''
-    source <(docker completion bash)
-  '';
-  programs.zsh.initExtra = ''
-    source <(docker completion zsh)
-  '';
-
-  # Environment variables for development
   home.sessionVariables = {
-    GOPATH = "$HOME/.local/share/go";
-    GOBIN = "$HOME/.local/bin";
-    CARGO_HOME = "$HOME/.local/share/cargo";
-    RUSTUP_HOME = "$HOME/.local/share/rustup";
-    NODE_REPL_HISTORY = "$HOME/.local/state/node/repl_history";
+    GOPATH = "${config.xdg.dataHome}/go";
+    GOBIN = "${config.xdg.dataHome}/go/bin";
+    GOMODCACHE = "${config.xdg.dataHome}/go/pkg/mod";
+    CARGO_HOME = "${config.xdg.dataHome}/cargo";
+    RUSTUP_HOME = "${config.xdg.dataHome}/rustup";
+    DENO_DIR = "${config.xdg.cacheHome}/deno";
+    DENO_INSTALL_ROOT = "${config.xdg.dataHome}/deno";
+    MISE_DATA_DIR = "${config.xdg.dataHome}/mise";
+    GRADLE_USER_HOME = "${config.xdg.dataHome}/gradle";
+    NODE_REPL_HISTORY = "${config.xdg.stateHome}/node_repl_history";
+    NPM_CONFIG_USERCONFIG = "${config.xdg.configHome}/npm/npmrc";
+    STACK_XDG = "1";
     PYTHONSTARTUP = "$HOME/.pythonstartup";
   };
 
-  # Create directories for development
-  home.activation.createDevDirs = ''
+  home.sessionPath = [
+    "${config.xdg.dataHome}/cargo/bin"
+    "${config.xdg.dataHome}/deno/bin"
+  ];
+
+  home.activation.createDevDirs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     mkdir -p $HOME/.local/share/go
+    mkdir -p $HOME/.local/share/go/bin
     mkdir -p $HOME/.local/share/cargo
+    mkdir -p $HOME/.local/share/cargo/bin
     mkdir -p $HOME/.local/share/rustup
-    mkdir -p $HOME/.local/state/node
+    mkdir -p $HOME/.local/share/deno
+    mkdir -p $HOME/.cache/deno
+    mkdir -p $HOME/.local/share/mise
+    mkdir -p $HOME/.local/share/gradle
+    mkdir -p $HOME/.local/share/parallel
+    mkdir -p $HOME/.local/state
+    mkdir -p $HOME/.config/npm
   '';
 }
