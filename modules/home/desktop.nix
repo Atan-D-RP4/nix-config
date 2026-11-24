@@ -1,7 +1,4 @@
-{
-  pkgs,
-  ...
-}: let
+{pkgs, ...}: let
   # DMS layer-shell surfaces. DMS is started by niri through app2unit, which
   # launches transient units on the systemd user manager; exporting the
   # variables there is what makes the five overlays effective for that path.

@@ -7,11 +7,16 @@
   # === Portable system baseline ===
 
   nix.settings = {
-    experimental-features = [
-      "nix-command"
-      "flakes"
-    ];
+    experimental-features = ["nix-command" "flakes"];
     auto-optimise-store = true;
+    substituters = [
+      "https://cache.lantian.pub/lantian"
+      "https://cache.nixos.org/"
+    ];
+
+    trusted-public-keys = [
+      "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
+    ];
   };
 
   nix.gc = {
@@ -20,7 +25,7 @@
     options = "--delete-older-than 30d";
   };
 
-  nixpkgs.config.allowUnfree = true;
+  boot.kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest;
 
   networking.networkmanager.enable = true;
 
@@ -33,7 +38,7 @@
   virtualisation.docker.enable = true;
 
   environment.systemPackages = with pkgs; [
-    vim
+    neovim
     wget
     curl
     git

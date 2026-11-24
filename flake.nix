@@ -32,6 +32,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    nix-cachyos-kernel = {
+      url = "github:xddxdd/nix-cachyos-kernel/release";
+    };
+
     neovim-nightly-overlay.url = "github:nix-community/neovim-nightly-overlay";
 
     # Latest stable Blocky release (nixpkgs' blocky is older).
@@ -47,6 +51,7 @@
     home-manager,
     zen-browser,
     dms-greeter,
+    nix-cachyos-kernel,
     ...
   } @ inputs: let
     hosts = {
@@ -162,7 +167,10 @@
         modules = [
           # Package overlays must be applied through the NixOS module system.
           {
-            nixpkgs.overlays = [blockyOverlay];
+            nixpkgs.overlays = [
+              blockyOverlay
+              nix-cachyos-kernel.overlays.pinned
+            ];
           }
 
           ./configuration.nix

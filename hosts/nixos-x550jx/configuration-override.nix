@@ -61,6 +61,10 @@
     timeout = 5;
   };
 
+  # The xserver setting does not mean we're now using X11. It's jush historical
+  # Nix convention.
+  services.xserver.videoDrivers = ["nvidia"];
+
   # Btrfs mount options are layered on the generated device/subvolume entries.
   # Compression is set on the root mount; all these subvolumes share one Btrfs FS.
   fileSystems = {
@@ -118,9 +122,30 @@
   hardware.enableRedistributableFirmware = true;
   hardware.cpu.intel.updateMicrocode = true;
 
-  # Initial graphics setup: Intel is the desktop GPU; no proprietary NVIDIA
-  # driver or PRIME offload configuration is enabled for the GTX 950M.
-  # See ../../modules/system/desktop.nix for the generic graphics stack.
+  # This host uses an NVIDIA GTX 950M, a Maxwell GPU.
+  hardware.nvidia = {
+    # GTX 950M is Maxwell. Open kernel modules require Turing
+    # or newer, so use the proprietary module.
+    open = false;
+
+    # Last driver series supporting Maxwell.
+    branch = "legacy_580";
+
+    modesetting.enable = true;
+
+    # Preserve VRAM across suspend/resume.
+    powerManagement.enable = true;
+
+    prime = {
+      offload = {
+        enable = true;
+        enableOffloadCmd = true;
+      };
+
+      intelBusId = "PCI:0@0:2:0";
+      nvidiaBusId = "PCI:1@0:0:0";
+    };
+  };
 
   # Snapper is configured for /home only. Keep this as one configs.home block.
   services.snapper = {
@@ -131,7 +156,7 @@
     configs.home = {
       SUBVOLUME = "/home";
       FSTYPE = "btrfs";
-       ALLOW_USERS = userNames;
+      ALLOW_USERS = userNames;
 
       TIMELINE_CREATE = true;
       TIMELINE_CLEANUP = true;

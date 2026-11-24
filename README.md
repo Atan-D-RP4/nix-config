@@ -2,9 +2,11 @@
 
 `nix/` is the self-contained flake root for the `nixos-x550jx` laptop (ASUS
 X550JX). The single-flake layout is designed to share distinct NixOS and Home
-Manager baselines across hosts and users. It does not link files out of the Nix
-store, and the flake does not read anything from
-`../prog`, `../core`, or the wider dotfiles repository.
+Manager baselines across hosts and users. Its checked-in baseline does not read
+from `../prog`, `../core`, or the wider dotfiles repository. On an impure
+evaluation, it additionally imports `/home/<user>/.config/nix/home.nix` when
+that optional per-user file exists; see
+[Optional impure per-user override](#optional-impure-per-user-override).
 
 The target feature baseline is Nix-native: system services, the desktop stack,
 DNS, performance tuning, and the everyday shell / terminal / editor / dev
@@ -84,10 +86,12 @@ priority (for example `lib.mkForce`).
 | Zellij / Neovim authored configs | Not migrated yet. No live symlink |
 | `core/` shell files, `mimeapps.list`, lf / ranger | Not migrated yet. No live symlink |
 
-There are no `mkOutOfStoreSymlink` entries and no build-time references to
-`prog/` or `core/`. A managed file is generated into the store and installed
-at activation. `migrate.sh` is a legacy extraction helper for the old dotfiles
-layout; the flake does not import it, and its output is not authoritative.
+The shared baseline has no `mkOutOfStoreSymlink` entries and no build-time
+references to `prog/` or `core/`. A managed file is generated into the store
+and installed at activation. The optional impure user module is deliberately
+outside the flake source and can add its own dependencies. `migrate.sh` is a
+legacy extraction helper for the old dotfiles layout; the flake does not import
+it, and its output is not authoritative.
 Until an application config is ported, that application keeps whatever file
 already exists in `$HOME` (for example a dotty-managed config), and changing
 it does not involve Nix.
@@ -198,6 +202,24 @@ The flake also exposes `homeConfigurations.atan` for build and evaluation
 experiments. Do not activate it with `home-manager switch` on this host: the
 standalone and embedded evaluations are distinct, and the embedded NixOS
 module owns the user's active generation.
+
+### Optional impure per-user override
+
+Both the embedded Home Manager configuration and the standalone
+`homeConfigurations.<user>` output optionally import
+`/home/<user>/.config/nix/home.nix`. Pure flake evaluation skips this external
+path; use `--impure` to make Nix check for and import it. This lets a user test
+personal or host-specific Home Manager changes without editing the flake:
+
+```sh
+sudo nixos-rebuild build --impure --flake /etc/nixos/nix#nixos-x550jx
+sudo nixos-rebuild switch --impure --flake /etc/nixos/nix#nixos-x550jx
+```
+
+The file is local and unpinned, so impure builds depend on its contents in
+addition to `flake.lock`. It must be readable by the account running Nix; do
+not put secrets in Nix options, since evaluated configuration can be stored in
+the world-readable Nix store. For a reproducible build, omit `--impure`.
 
 Because there are no live symlinks, editing a managed config has no effect
 until the rebuild. Kitty, readline, fish, git, and the rest of the baseline

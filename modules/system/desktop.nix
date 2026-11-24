@@ -26,17 +26,6 @@ in {
   # caveat rather than a guarantee.
   programs.dms-shell.systemd.enable = true;
 
-  # Layer-shell hints for the DMS surfaces.  Set on the user unit so the
-  # systemd-managed instance gets them, and (below) in the session so other
-  # launchers inherit the same values.
-  systemd.user.services.dms.environment = {
-    DMS_DANKBAR_LAYER = "overlay";
-    DMS_POPOUT_LAYER = "overlay";
-    DMS_MODAL_LAYER = "overlay";
-    DMS_OSD_LAYER = "overlay";
-    DMS_NOTIFICATION_LAYER = "overlay";
-  };
-
   # The native DMS Greeter module (from the dms-greeter flake) manages
   # greetd. Do not add a separate services.greetd/tuigreet session alongside
   # it.
