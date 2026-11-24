@@ -2,17 +2,9 @@
   config,
   lib,
   pkgs,
-  username,
+  userNames,
   ...
 }: {
-  imports = [
-    ./hardware-configuration.nix
-    ../../modules/nixos/base.nix
-    ../../modules/nixos/desktop.nix
-    ../../modules/nixos/dns.nix
-    ../../modules/nixos/performance.nix
-  ];
-
   # Kanata is a system service: it needs /dev/uinput and the input group,
   # which a user service cannot reliably own.  The keymap lives beside this
   # file (`./kanata.kbd`) so the nix tree is self-contained; the defcfg is
@@ -128,7 +120,7 @@
 
   # Initial graphics setup: Intel is the desktop GPU; no proprietary NVIDIA
   # driver or PRIME offload configuration is enabled for the GTX 950M.
-  # See modules/nixos/desktop.nix for the generic graphics stack.
+  # See ../../modules/system/desktop.nix for the generic graphics stack.
 
   # Snapper is configured for /home only. Keep this as one configs.home block.
   services.snapper = {
@@ -139,7 +131,7 @@
     configs.home = {
       SUBVOLUME = "/home";
       FSTYPE = "btrfs";
-      ALLOW_USERS = [username];
+       ALLOW_USERS = userNames;
 
       TIMELINE_CREATE = true;
       TIMELINE_CLEANUP = true;
@@ -151,7 +143,7 @@
     };
   };
 
-  users.users.${username} = {
+  users.users.atan = {
     isNormalUser = true;
     description = "Atan";
     extraGroups = [

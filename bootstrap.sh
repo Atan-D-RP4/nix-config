@@ -5,7 +5,8 @@
 #   sudo /etc/nixos/nix/bootstrap.sh
 #   sudo REPO=/etc/nixos HOST=nixos-x550jx /etc/nixos/nix/bootstrap.sh
 #
-# Assumes the dotfiles repo has already been cloned (or copied) to REPO.
+# Assumes either the whole dotfiles repo or a standalone tree is at REPO/nix.
+# The flake root is always REPO/nix; HOST must be a configured flake output.
 # The previous /etc/nixos, if any, should have been moved to
 # /etc/nixos.orig-* first; its hardware-configuration.nix is adopted below.
 set -euo pipefail
@@ -22,12 +23,18 @@ fi
 
 if [[ ! -f "$REPO/nix/flake.nix" ]]; then
   echo "No flake at $REPO/nix/flake.nix." >&2
-  echo "Clone the dotfiles repo to $REPO first (or set REPO=...)." >&2
+  echo "Clone the repo or copy its nix/ directory to $REPO/nix first (or set REPO=...)." >&2
   exit 1
 fi
 
-# 1. Adopt the installer-generated hardware config.  The repo's copy is for
-#    this laptop's current disk layout, but a fresh install regenerates UUIDs
+if [[ ! -f "$REPO/nix/hosts/$HOST/configuration-override.nix" ]]; then
+  echo "No host override at $REPO/nix/hosts/$HOST/configuration-override.nix." >&2
+  echo "Configure this host in the flake before bootstrapping." >&2
+  exit 1
+fi
+
+# 1. Adopt the installer-generated hardware config into hosts/$HOST/.  The
+#    repo's copy may reflect a different disk layout; fresh installs regenerate UUIDs
 #    and subvolume details, so the generated file is authoritative.
 if [[ "$ADOPT_HARDWARE" == "1" ]]; then
   old="$(ls -dt /etc/nixos.orig* 2>/dev/null | head -n1 || true)"
@@ -41,8 +48,7 @@ if [[ "$ADOPT_HARDWARE" == "1" ]]; then
   fi
 fi
 
-# 2. Root-owned, wheel-writable.  setgid dirs keep group=wheel for files the
-#    desktop apps create in the repo (niri, DMS, zellij, neovim).
+# 2. Root-owned, wheel-writable. Setgid dirs retain group=wheel for new files.
 chown -R root:wheel "$REPO"
 chmod -R g+rwX "$REPO"
 find "$REPO" -type d -exec chmod g+s {} +
@@ -53,9 +59,8 @@ if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
   sudo -u "$SUDO_USER" git config --global --add safe.directory "$REPO"
 fi
 
-# 4. Submodules supply nvim/emacs/vim configs.  They use SSH URLs; prefer the
-#    invoking user's key, then make the newly checked-out files wheel-writable
-#    again (git creates them with the root umask).
+# 4. Optional dotfiles submodules are unrelated to the flake. For a whole-repo
+#    clone, prefer the invoking user's SSH key; a nix-only copy skips this.
 if [[ -d "$REPO/.git" ]] && command -v git >/dev/null 2>&1; then
   GIT=(git -C "$REPO")
   if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
@@ -70,8 +75,8 @@ if [[ -d "$REPO/.git" ]] && command -v git >/dev/null 2>&1; then
   find "$REPO" -type d -exec chmod g+s {} +
 fi
 
-# 5. Flakes may not be enabled yet on a pristine install.  Enable them for
-#    this one command; modules/nixos/base.nix enables them permanently.
+# 5. Flakes may not be enabled yet on a pristine install. Enable them for
+#    this one command; modules/system/base.nix enables them permanently.
 NIX_CONFIG="experimental-features = nix-command flakes" \
   nixos-rebuild switch --flake "$REPO/nix#$HOST"
 

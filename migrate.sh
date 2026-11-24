@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Migration script from dotfiles to NixOS
-# This script helps extract configuration from the old dotfiles structure
+# Legacy extraction helper for porting the old dotfiles tree into Nix modules.
+# Run from a whole-repo checkout; generated snippets need manual review and are
+# not imported by the flake automatically. This is not a deployment script.
 
 set -euo pipefail
 
@@ -31,9 +32,10 @@ log_error() {
 # Check if we're in the dotfiles directory
 DOTFILES_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 NIX_DIR="${DOTFILES_ROOT}/nix"
+HOST="${HOST:-nixos-x550jx}"
 
-if [ ! -d "$NIX_DIR" ]; then
-    log_error "NixOS directory not found at $NIX_DIR"
+if [ ! -f "$NIX_DIR/flake.nix" ] || [ ! -d "$DOTFILES_ROOT/prog" ]; then
+    log_error "Run from a whole dotfiles checkout containing nix/flake.nix and prog/"
     exit 1
 fi
 
@@ -106,7 +108,8 @@ log_step3() {
     
     ENV_FILE="$NIX_DIR/extracted-env.nix"
     echo "# Extracted environment variables" > "$ENV_FILE"
-    echo "# Add these to modules/home/shell.nix or hosts/atan/home.nix" >> "$ENV_FILE"
+    echo "# Add portable values to modules/home/shell.nix, user values to users/<user>.nix," >> "$ENV_FILE"
+    echo "# or host-only values to hosts/<host>/home-override.nix" >> "$ENV_FILE"
     echo "" >> "$ENV_FILE"
     echo "sessionVariables = {" >> "$ENV_FILE"
     
@@ -155,9 +158,9 @@ log_step4() {
     log_success "Extracted dotfile paths to $DOTFILES_FILE"
 }
 
-# Step 5: Generate NixOS module from extracted data
+# Step 5: Generate a draft Home Manager module from extracted data
 log_step5() {
-    log_info "Step 5: Generating NixOS module from extracted data"
+    log_info "Step 5: Generating draft Home Manager module from extracted data"
     
     GENERATED="$NIX_DIR/modules/home/extracted.nix"
     echo "# Auto-generated from dotfiles migration" > "$GENERATED"
@@ -179,7 +182,7 @@ log_step5() {
     echo "  ];" >> "$GENERATED"
     echo "" >> "$GENERATED"
     echo "  # Shell aliases from extracted-aliases.nix" >> "$GENERATED"
-    echo "  programs.zsh.shellAliases = {" >> "$GENERATED"
+    echo "  programs.fish.shellAliases = {" >> "$GENERATED"
     
     # Add aliases
     if [ -f "$NIX_DIR/extracted-aliases.nix" ]; then
@@ -199,7 +202,7 @@ log_step5() {
     echo "  };" >> "$GENERATED"
     echo "}" >> "$GENERATED"
     
-    log_success "Generated NixOS module at $GENERATED"
+    log_success "Generated draft Home Manager module at $GENERATED (not imported)"
 }
 
 # Main migration
@@ -213,12 +216,14 @@ main() {
     log_success "Migration complete!"
     log_info "Review the extracted files in $NIX_DIR"
     log_info "Next steps:"
-    log_info "  1. Review extracted-packages.txt and add to home.nix"
-    log_info "  2. Review extracted-aliases.nix and add to shell.nix"
-    log_info "  3. Review extracted-env.nix and add to shell.nix"
-    log_info "  4. Review extracted-dotfiles.nix and add to dotfiles.nix"
-    log_info "  5. Update hardware-configuration.nix for your system"
-    log_info "  6. Run: sudo nixos-rebuild switch --flake $NIX_DIR#atan"
+    log_info "  1. Review extracted-packages.txt and the draft modules/home/extracted.nix"
+    log_info "  2. Port aliases into modules/home/shell.nix (or users/<user>.nix)"
+    log_info "  3. Port env vars into modules/home/shell.nix, users/<user>.nix, or hosts/<host>/home-override.nix"
+    log_info "  4. Review extracted-dotfiles.nix and port into modules/home/dotfiles.nix"
+    log_info "  5. Keep system settings in configuration.nix / modules/system/ and host-only"
+    log_info "     settings in hosts/$HOST/configuration-override.nix; verify hosts/$HOST/hardware-configuration.nix"
+    log_info "  6. Wire reviewed modules and host in flake.nix, then run:"
+    log_info "     sudo nixos-rebuild switch --flake $NIX_DIR#$HOST"
 }
 
 # Run main

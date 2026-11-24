@@ -119,9 +119,9 @@ in {
   # niri's init.kdl uses app2unit to launch apps and its Lua IPC scripts need
   # luajit + dkjson + luv. Portals are systemd units on NixOS, so the niri
   # config guards the Arch-only /usr/lib spawns.
-  environment.sessionVarwables = {
+  environment.sessionVariables = {
     NIXOS_OZONE_WL = "1";
-    NIX_PAGER = "cat";
+    NIX_PAGER = "nvim +Man!";
 
     TERMINAL = "kitty";
     BROWSER = "zen-beta";
@@ -134,6 +134,7 @@ in {
   };
 
   environment.systemPackages = with pkgs; [
+    neovim
     kitty
     zellij
     xwayland-satellite
@@ -144,7 +145,7 @@ in {
     mpv
     zathura
     imv
-    rg
+    ripgrep
     fd
     ffmpeg
     btop

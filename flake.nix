@@ -15,7 +15,7 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-    # The DMS package and user service are configured in modules/nixos/desktop.nix.
+    # The DMS package and user service are configured in modules/system/desktop.nix.
     dms = {
       url = "github:AvengeMedia/DankMaterialShell/stable";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -49,10 +49,27 @@
     dms-greeter,
     ...
   } @ inputs: let
-    system = "x86_64-linux";
-    username = "atan";
+    hosts = {
+      nixos-x550jx = {
+        system = "x86_64-linux";
+        users = ["atan"];
+      };
+    };
+    defaultHost = "nixos-x550jx";
+    defaultUser = builtins.head hosts.${defaultHost}.users;
 
-    specialArgs = {inherit username inputs;};
+    mkHomeModules = hostName: username: let
+      localHomeModule = "/home/${username}/.config/nix/home.nix";
+      impureEvaluation = builtins.getEnv "HOME" != "";
+    in
+      [
+        ./home.nix
+        ./users/${username}.nix
+        ./hosts/${hostName}/home-override.nix
+      ]
+      ++ nixpkgs.lib.optional
+      (impureEvaluation && builtins.pathExists localHomeModule)
+      localHomeModule;
 
     # cachyos-settings-nix targets an older nixpkgs API. Patch the two
     # option names that moved in 26.05 before importing the generated file.
@@ -115,33 +132,42 @@
     # Standalone Home Manager output for build/evaluation experiments.
     # On this NixOS host, the embedded module below owns activation; do not
     # run `home-manager switch` against this output on the same account.
-    mkHome = host:
+    mkHome = hostName: username:
       home-manager.lib.homeManagerConfiguration {
-        pkgs = self.nixosConfigurations.${host}.pkgs;
-        extraSpecialArgs = specialArgs;
-        modules = [
-          zen-browser.homeModules.beta
-          ./hosts/${host}/home.nix
-          # NixOS customises glibc-locales through i18n.glibcLocales. Keep the
-          # build-only standalone evaluation aligned with that locale config.
-          {
-            i18n.glibcLocales =
-              self.nixosConfigurations.${host}.config.i18n.glibcLocales;
-          }
-        ];
+        pkgs = self.nixosConfigurations.${hostName}.pkgs;
+        extraSpecialArgs = {inherit inputs username;};
+        modules =
+          [zen-browser.homeModules.beta]
+          ++ mkHomeModules hostName username
+          ++ [
+            # NixOS customises glibc-locales through i18n.glibcLocales. Keep the
+            # build-only standalone evaluation aligned with that locale config.
+            {
+              i18n.glibcLocales =
+                self.nixosConfigurations.${hostName}.config.i18n.glibcLocales;
+            }
+          ];
       };
 
     # NixOS with Home Manager as a module.
-    mkHost = host:
+    mkHost = hostName: let
+      host = hosts.${hostName};
+    in
       nixpkgs.lib.nixosSystem {
-        inherit system specialArgs;
+        inherit (host) system;
+        specialArgs = {
+          inherit inputs;
+          userNames = host.users;
+        };
         modules = [
           # Package overlays must be applied through the NixOS module system.
           {
             nixpkgs.overlays = [blockyOverlay];
           }
 
-          ./hosts/${host}/configuration.nix
+          ./configuration.nix
+          ./hosts/${hostName}/hardware-configuration.nix
+          ./hosts/${hostName}/configuration-override.nix
           home-manager.nixosModules.home-manager
           dms-greeter.nixosModules.default
           cachyosSettingsModule
@@ -154,16 +180,19 @@
               # module is the sole activation owner on this host.
               useUserPackages = true;
 
-              extraSpecialArgs = specialArgs;
+              extraSpecialArgs = {inherit inputs;};
               sharedModules = [zen-browser.homeModules.beta];
-              users.${username} = import ./hosts/${host}/home.nix;
+              users = nixpkgs.lib.genAttrs host.users (username: {
+                imports = mkHomeModules hostName username;
+                _module.args.username = username;
+              });
             };
           }
         ];
       };
   in {
-    homeConfigurations.${username} = mkHome "nixos-x550jx";
+    homeConfigurations.${defaultUser} = mkHome defaultHost defaultUser;
 
-    nixosConfigurations.nixos-x550jx = mkHost "nixos-x550jx";
+    nixosConfigurations = nixpkgs.lib.mapAttrs (hostName: _: mkHost hostName) hosts;
   };
 }

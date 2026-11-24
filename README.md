@@ -1,18 +1,20 @@
 # NixOS + Home Manager
 
-`nix/` is a self-contained Nix flake for the `nixos-x550jx` laptop (ASUS
-X550JX). It declares the system and the user's baseline natively. It does not
-link files out of the Nix store, and the flake does not read anything from
+`nix/` is the self-contained flake root for the `nixos-x550jx` laptop (ASUS
+X550JX). The single-flake layout is designed to share distinct NixOS and Home
+Manager baselines across hosts and users. It does not link files out of the Nix
+store, and the flake does not read anything from
 `../prog`, `../core`, or the wider dotfiles repository.
 
 The target feature baseline is Nix-native: system services, the desktop stack,
 DNS, performance tuning, and the everyday shell / terminal / editor / dev
 environment are all described by this tree. Personal application configs are
 migrated gradually (see [Baseline and migration status](#baseline-and-migration-status)).
-Cloning the whole dotfiles repo to `/etc/nixos` is supported and is the layout
-`bootstrap.sh` expects, but only `nix/` is required to build this
+Cloning the whole dotfiles repo to `/etc/nixos` is supported by `bootstrap.sh`,
+but only `nix/` is required to build this
 configuration. The directory can be copied on its own to a NixOS machine as
-long as `hardware-configuration.nix` matches that machine.
+long as the selected host exists in the flake and its
+`hosts/<host>/hardware-configuration.nix` matches that machine.
 
 ## Layout
 
@@ -21,15 +23,18 @@ nix/
 ├── flake.nix
 ├── flake.lock                    # pinned to the target's known-good revisions
 ├── bootstrap.sh                  # first-switch bootstrap for a /etc/nixos layout
+├── configuration.nix             # common NixOS module: imports modules/system/*
+├── home.nix                      # common Home Manager module: imports modules/home/*
 ├── hosts/
 │   └── nixos-x550jx/
-│       ├── configuration.nix     # boot, btrfs, swap/hibernate, snapper, user,
-│       │                         #   zswap, and the system-wide Kanata service
+│       ├── configuration-override.nix # host-only NixOS settings (boot, disks, services)
 │       ├── hardware-configuration.nix
 │       ├── kanata.kbd            # local keymap, read into the store at eval time
-│       └── home.nix              # Home Manager entrypoint for the host
+│       └── home-override.nix     # host-only Home Manager settings
+├── users/
+│   └── atan.nix                  # user-specific Home Manager settings
 └── modules/
-    ├── nixos/
+    ├── system/
     │   ├── base.nix              # portable system baseline
     │   ├── desktop.nix           # niri, DMS + greeter, audio, graphics, portal, fonts
     │   ├── dns.nix               # local Blocky resolver
@@ -43,9 +48,24 @@ nix/
         └── dotfiles.nix          # native XDG dirs, ripgrep, Python startup, fonts
 ```
 
-The `hosts/<host>/home.nix` file imports the Home Manager modules. The
-`nixos-x550jx` host directory also owns the only machine-specific inputs:
-`hardware-configuration.nix` and `kanata.kbd`.
+`configuration.nix` composes the common NixOS modules under `modules/system/`;
+`home.nix` composes the common Home Manager modules under `modules/home/`.
+The flake composes the NixOS root with
+`hosts/<host>/configuration-override.nix` and the host's hardware file, and
+composes the Home Manager root with `users/<user>.nix` and
+`hosts/<host>/home-override.nix`. NixOS and Home Manager are separate module
+types: do not import one root into the other. `kanata.kbd` remains beside the
+host-specific system override.
+
+The flake currently registers only `nixos-x550jx` and its `atan` Home Manager
+profile. Creating another host or `users/<name>.nix` file does not register it
+automatically; update the host/user registry in `flake.nix` and define any
+host-specific NixOS account settings in that host's system override.
+
+These are Nix modules, not sequential config files: import order alone does not
+make a later definition win. Options merge according to their types; where a
+host or user must replace a common scalar setting, use the appropriate Nix
+priority (for example `lib.mkForce`).
 
 ## Baseline and migration status
 
@@ -59,7 +79,7 @@ The `hosts/<host>/home.nix` file imports the Home Manager modules. The
 | Kitty (`terminals.nix`) | Nix-native `programs.kitty`: font, settings, keybindings, fish integration |
 | Dev tools (`dev.nix`) | Nix-native: git / delta / gh, toolchains, zellij package |
 | Neovim (`editors.nix`) | Nix-native default program plus a separately installed nightly overlay package; no authored config linked |
-| Kanata | Nix-native system service reading `hosts/nixos-x550jx/kanata.kbd` |
+| Kanata | Host-specific system service reading `hosts/nixos-x550jx/kanata.kbd` |
 | niri / DMS authored configs | Not migrated yet. No live symlink; the machine keeps its existing dotty-managed or manual config |
 | Zellij / Neovim authored configs | Not migrated yet. No live symlink |
 | `core/` shell files, `mimeapps.list`, lf / ranger | Not migrated yet. No live symlink |
@@ -77,8 +97,9 @@ it does not involve Nix.
 ### Fresh install (bare NixOS → this configuration)
 
 1. Install NixOS normally. On first boot, open a shell as the sudo-capable
-   user that will own the desktop. The flake uses `username = "atan"`; adjust
-   it in `flake.nix` if the account is different.
+    user that will own the desktop. The current host registry selects the
+    `atan` Home Manager profile; update `flake.nix` and the host's system
+    override when configuring a different account.
 
 2. Put `nix/` on the machine. Either clone the whole dotfiles repo (needed if
    you also want the rest of the dotfiles checkout), or copy only `nix/`.
@@ -99,7 +120,7 @@ it does not involve Nix.
    ```
 
    If the machine's generated hardware config is not already in
-   `nix/hosts/nixos-x550jx/hardware-configuration.nix`, copy it there before
+   `nix/hosts/<host>/hardware-configuration.nix`, copy it there before
    building, or let `bootstrap.sh` adopt it from `/etc/nixos.orig-*` (next
    step). Fresh installs regenerate filesystem UUIDs and swap details.
 
@@ -122,8 +143,9 @@ it does not involve Nix.
 
    The script:
 
-   - adopts `/etc/nixos.orig-*/hardware-configuration.nix` into
-     `nix/hosts/nixos-x550jx/` when one is available,
+    - requires a configured `nix/hosts/$HOST/configuration-override.nix`,
+    - adopts `/etc/nixos.orig-*/hardware-configuration.nix` into
+     `/etc/nixos/nix/hosts/$HOST/hardware-configuration.nix` when available,
    - makes the tree `root:wheel` with group-write and setgid directories,
    - adds `/etc/nixos` to your `safe.directory` list,
    - initializes submodules when the checkout has a `.git` directory
@@ -148,11 +170,14 @@ it does not involve Nix.
 The host name, disk layout, and Kanata keymap in
 `nix/hosts/nixos-x550jx/` are for this laptop. For another machine:
 
-- copy the host directory to `nix/hosts/<host>/`,
-- regenerate `hardware-configuration.nix` on that machine,
-- recompute `resume_offset` if the swapfile differs (see
-  [Host specifics](#host-specifics)),
-- add `mkHost "<host>"` in `flake.nix`.
+- create `nix/hosts/<host>/configuration-override.nix`,
+  `hardware-configuration.nix`, and `home-override.nix` for the new host;
+- regenerate the hardware file on that machine and adjust host-only settings
+  (including `resume_offset` for a different swapfile; see
+  [Host specifics](#host-specifics));
+- add the host and its users to the registries in `flake.nix`; create each
+  user's Home Manager module under `nix/users/` and define their NixOS account
+  settings in a system module. Outputs are not auto-discovered.
 
 ## Everyday workflow
 
@@ -216,9 +241,9 @@ or with `sudo` as appropriate.
 - **Kanata** is a system service (`kanata-default.service`) because it needs
   `/dev/uinput` and the input devices. Its keymap is
   `nix/hosts/nixos-x550jx/kanata.kbd`, read into the store by
-  `configuration.nix`; the `defcfg` options are supplied separately through
-  `extraDefCfg`. Edit the keymap and rebuild, or restart the service after the
-  new config is in the store:
+   `hosts/nixos-x550jx/configuration-override.nix`; the `defcfg` options are
+   supplied separately through `extraDefCfg`. Edit the keymap and rebuild, or
+   restart the service after the new config is in the store:
   `sudo systemctl restart kanata-default`.
   `hardware.uinput.enable` provides the kernel module, udev rule, and group.
 - **Niri**: `programs.niri.enable` installs and starts niri. The authored niri
@@ -232,7 +257,7 @@ or with `sudo` as appropriate.
   before switching. DMS settings under `~/.config/DankMaterialShell` are not
   managed by Nix yet and keep their existing machine-local contents.
 - **Portals**: the system-level portal backends are configured in
-  `modules/nixos/desktop.nix`. The niri config, when present, guards the
+   `modules/system/desktop.nix`. The niri config, when present, guards the
   Arch-only `/usr/lib/xdg-desktop-portal*` spawns and `killall`; on NixOS the
   portals are systemd user units, so those lines are no-ops.
 - **Session env**: `TERMINAL=kitty`, `BROWSER=zen-beta`, and `EDITOR=nvim` are
@@ -240,13 +265,13 @@ or with `sudo` as appropriate.
   The module also exports the five `DMS_*_LAYER` variables to the systemd user
   manager and the Home Manager session environment.
 - **Lua IPC**: niri's `init.lua`/`events.lua` need `luajit`, `dkjson`, and
-  `luv`; `LUA_PATH`/`LUA_CPATH` are set in `modules/nixos/desktop.nix` for
+   `luv`; `LUA_PATH`/`LUA_CPATH` are set in `modules/system/desktop.nix` for
   when that config is used.
 - **DNS**: NetworkManager is told not to manage `/etc/resolv.conf`; Blocky
   listens locally on `127.0.0.1` and `::1`. If DNS does not resolve after the
   first switch, check `systemctl status blocky`.
 - **Performance**: CachyOS settings, `ananicy-cpp`, and the `scx_rustland`
-  scheduler are enabled by `modules/nixos/performance.nix`.
+   scheduler are enabled by `modules/system/performance.nix`.
 
 ## Host specifics
 
@@ -259,7 +284,7 @@ or with `sudo` as appropriate.
   `hardware-configuration.nix`; `resume_offset = 533760` is for this
   machine's swapfile. If the swapfile is recreated, recompute the offset
   (`btrfs inspect-internal map-swapfile -r /swap/swapfile`) and update
-  `configuration.nix`.
+   `hosts/nixos-x550jx/configuration-override.nix`.
 - **zswap**: lz4 compression, 30% of RAM as the pool limit, `zsmalloc`,
   shrinker enabled, 90% accept threshold. `maxPoolPercent` is a percentage of
   RAM, not an 8 GiB pool size.

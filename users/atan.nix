@@ -1,13 +1,8 @@
+# User-specific Home Manager settings for the `atan` account.
+#
+# Imported alongside nix/home.nix and the selected host's home override.
+# `username` comes from the Home Manager module args.
 {username, ...}: {
-  imports = [
-    ../../modules/home/shell.nix
-    ../../modules/home/editors.nix
-    ../../modules/home/terminals.nix
-    ../../modules/home/dev.nix
-    ../../modules/home/dotfiles.nix
-    ../../modules/home/desktop.nix
-  ];
-
   home = {
     inherit username;
     homeDirectory = "/home/${username}";
