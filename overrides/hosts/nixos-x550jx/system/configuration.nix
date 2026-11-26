@@ -5,26 +5,6 @@
   userNames,
   ...
 }: {
-  # Kanata is a system service: it needs /dev/uinput and the input group,
-  # which a user service cannot reliably own.  The keymap lives beside this
-  # file (`./kanata.kbd`) so the nix tree is self-contained; the defcfg is
-  # supplied through extraDefCfg rather than duplicated in the keymap.
-  services.kanata = {
-    enable = true;
-    keyboards.default = {
-      config = builtins.readFile ./kanata.kbd;
-      # Omit the (defcfg ...) call in the config
-      extraDefCfg = ''
-        process-unmapped-keys yes
-        concurrent-tap-hold yes
-        sequence-input-mode hidden-suppressed
-        override-release-on-activation yes
-        delegate-to-first-layer yes
-        alias-to-trigger-on-load hrw
-      '';
-    };
-  };
-
   system.stateVersion = "26.05";
 
   networking.hostName = "nixos-x550jx";
@@ -122,6 +102,10 @@
   hardware.enableRedistributableFirmware = true;
   hardware.cpu.intel.updateMicrocode = true;
 
+  hardware.graphics.extraPackages = with pkgs; [
+    intel-vaapi-driver
+  ];
+
   # This host uses an NVIDIA GTX 950M, a Maxwell GPU.
   hardware.nvidia = {
     # GTX 950M is Maxwell. Open kernel modules require Turing
@@ -180,7 +164,13 @@
       "input"
       "uinput"
     ];
-    shell = pkgs.fish;
+    # Don't set the login shell to a Non-POSIX shell, since that tends to break
+    # things.
+    # shell = pkgs.fish;
+  };
+
+  environment.sessionVariables = {
+    LIBVA_DRIVER_NAME = "i965";
   };
 
   environment.systemPackages = with pkgs; [

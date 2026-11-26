@@ -1,16 +1,25 @@
 # Common Home Manager module shared by every user and host.
 #
-# This module only aggregates the feature modules under modules/home. It is
-# imported before the user override (users/<name>.nix) and the host override
-# (hosts/<host>/home-override.nix), so both can add to or replace these
-# settings.
-{...}: {
-  imports = [
-    ./modules/home/shell.nix
-    ./modules/home/editors.nix
-    ./modules/home/terminals.nix
-    ./modules/home/dev.nix
-    ./modules/home/dotfiles.nix
-    ./modules/home/desktop.nix
-  ];
+# This module defines shared defaults and imports direct base modules from
+# base/home. User and host overrides are imported by flake.nix.
+{
+  config,
+  lib,
+  ...
+}: let
+  importNixFiles = import ./lib/import-nix-files.nix {inherit lib;};
+in {
+  imports = importNixFiles ./base/home;
+
+  xdg.enable = true;
+  home.preferXdgDirectories = true;
+  xdg.binHome = "${config.home.homeDirectory}/.local/bin";
+
+  home.sessionVariables = {
+    EDITOR = "nvim";
+    VISUAL = "nvim";
+    LANG = "en_GB.UTF-8";
+    LC_MESSAGES = "C";
+    MANPAGER = "nvim +Man!";
+  };
 }

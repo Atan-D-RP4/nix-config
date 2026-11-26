@@ -27,8 +27,10 @@ if [[ ! -f "$REPO/nix/flake.nix" ]]; then
   exit 1
 fi
 
-if [[ ! -f "$REPO/nix/hosts/$HOST/configuration-override.nix" ]]; then
-  echo "No host override at $REPO/nix/hosts/$HOST/configuration-override.nix." >&2
+HOST_SYSTEM_OVERRIDES="$REPO/nix/overrides/hosts/$HOST/system"
+if [[ ! -d "$HOST_SYSTEM_OVERRIDES" ]] || \
+   ! find "$HOST_SYSTEM_OVERRIDES" -maxdepth 1 -type f -name '*.nix' -print -quit | grep -q .; then
+  echo "No system override modules found in $HOST_SYSTEM_OVERRIDES." >&2
   echo "Configure this host in the flake before bootstrapping." >&2
   exit 1
 fi
@@ -76,7 +78,7 @@ if [[ -d "$REPO/.git" ]] && command -v git >/dev/null 2>&1; then
 fi
 
 # 5. Flakes may not be enabled yet on a pristine install. Enable them for
-#    this one command; modules/system/base.nix enables them permanently.
+#    this one command; configuration.nix enables them permanently.
 NIX_CONFIG="experimental-features = nix-command flakes" \
   nixos-rebuild switch --flake "$REPO/nix#$HOST"
 

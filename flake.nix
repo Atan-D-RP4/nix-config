@@ -15,7 +15,7 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-    # The DMS package and user service are configured in modules/system/desktop.nix.
+    # The DMS package and user service are configured in base/system/desktop.nix.
     dms = {
       url = "github:AvengeMedia/DankMaterialShell/stable";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -62,16 +62,15 @@
     };
     defaultHost = "nixos-x550jx";
     defaultUser = builtins.head hosts.${defaultHost}.users;
+    importNixFiles = import ./lib/import-nix-files.nix {lib = nixpkgs.lib;};
 
     mkHomeModules = hostName: username: let
       localHomeModule = "/home/${username}/.config/nix/home.nix";
       impureEvaluation = builtins.getEnv "HOME" != "";
     in
-      [
-        ./home.nix
-        ./users/${username}.nix
-        ./hosts/${hostName}/home-override.nix
-      ]
+      [./home.nix]
+      ++ importNixFiles ./overrides/users/${username}/home
+      ++ importNixFiles ./overrides/hosts/${hostName}/home
       ++ nixpkgs.lib.optional
       (impureEvaluation && builtins.pathExists localHomeModule)
       localHomeModule;
@@ -164,18 +163,21 @@
           inherit inputs;
           userNames = host.users;
         };
-        modules = [
-          # Package overlays must be applied through the NixOS module system.
-          {
-            nixpkgs.overlays = [
-              blockyOverlay
-              nix-cachyos-kernel.overlays.pinned
-            ];
-          }
+        modules =
+          [
+            # Package overlays must be applied through the NixOS module system.
+            {
+              nixpkgs.overlays = [
+                blockyOverlay
+                nix-cachyos-kernel.overlays.pinned
+              ];
+            }
 
-          ./configuration.nix
-          ./hosts/${hostName}/hardware-configuration.nix
-          ./hosts/${hostName}/configuration-override.nix
+            ./configuration.nix
+            ./hosts/${hostName}/hardware-configuration.nix
+          ]
+          ++ importNixFiles ./overrides/hosts/${hostName}/system
+          ++ [
           home-manager.nixosModules.home-manager
           dms-greeter.nixosModules.default
           cachyosSettingsModule
@@ -196,7 +198,7 @@
               });
             };
           }
-        ];
+          ];
       };
   in {
     homeConfigurations.${defaultUser} = mkHome defaultHost defaultUser;

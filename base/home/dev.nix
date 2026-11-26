@@ -192,11 +192,6 @@
   #   };
   # };
 
-  programs.gh = {
-    enable = true;
-    gitCredentialHelper.enable = true;
-  };
-
   # === Development packages ===
   home.packages = with pkgs; [
     zellij

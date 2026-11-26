@@ -12,6 +12,8 @@
     DMS_NOTIFICATION_LAYER = "overlay";
   };
 in {
+  services.easyeffects.enable = true;
+
   home.sessionVariables = dmsLayerVariables;
   systemd.user.sessionVariables = dmsLayerVariables;
 

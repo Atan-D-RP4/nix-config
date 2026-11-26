@@ -7,44 +7,134 @@
   # A list, rather than an attribute set, preserves the two intentional
   # bindings for alt-j and alt-k (input history vs. accepting a selection).
   fzfBindings = [
-    { key = "ctrl-j"; action = "down"; }
-    { key = "ctrl-k"; action = "up"; }
-    { key = "ctrl-u"; action = "page-up"; }
-    { key = "ctrl-d"; action = "page-down"; }
+    {
+      key = "ctrl-j";
+      action = "down";
+    }
+    {
+      key = "ctrl-k";
+      action = "up";
+    }
+    {
+      key = "ctrl-u";
+      action = "page-up";
+    }
+    {
+      key = "ctrl-d";
+      action = "page-down";
+    }
 
-    { key = "alt-u"; action = "preview-page-up"; }
-    { key = "alt-d"; action = "preview-page-down"; }
-    { key = "ctrl-n"; action = "preview-down"; }
-    { key = "ctrl-p"; action = "preview-up"; }
-    { key = "ctrl-i"; action = "toggle-preview"; }
-    { key = "alt-i"; action = "toggle-preview"; }
+    {
+      key = "alt-u";
+      action = "preview-page-up";
+    }
+    {
+      key = "alt-d";
+      action = "preview-page-down";
+    }
+    {
+      key = "ctrl-n";
+      action = "preview-down";
+    }
+    {
+      key = "ctrl-p";
+      action = "preview-up";
+    }
+    {
+      key = "ctrl-i";
+      action = "toggle-preview";
+    }
+    {
+      key = "alt-i";
+      action = "toggle-preview";
+    }
 
-    { key = "shift-left"; action = "backward-word"; }
-    { key = "shift-right"; action = "forward-word"; }
-    { key = "ctrl-b"; action = "backward-word"; }
-    { key = "ctrl-f"; action = "forward-word"; }
-    { key = "ctrl-h"; action = "backward-char"; }
-    { key = "ctrl-l"; action = "forward-char"; }
+    {
+      key = "shift-left";
+      action = "backward-word";
+    }
+    {
+      key = "shift-right";
+      action = "forward-word";
+    }
+    {
+      key = "ctrl-b";
+      action = "backward-word";
+    }
+    {
+      key = "ctrl-f";
+      action = "forward-word";
+    }
+    {
+      key = "ctrl-h";
+      action = "backward-char";
+    }
+    {
+      key = "ctrl-l";
+      action = "forward-char";
+    }
 
-    { key = "alt-return"; action = "print-query"; }
-    { key = "alt-bspace"; action = "clear-query"; }
+    {
+      key = "alt-return";
+      action = "print-query";
+    }
+    {
+      key = "alt-bspace";
+      action = "clear-query";
+    }
 
-    { key = "alt-j"; action = "accept"; }
-    { key = "alt-k"; action = "accept-non-empty"; }
-    { key = "alt-q"; action = "jump"; }
-    { key = "ctrl-q"; action = "jump-accept"; }
+    {
+      key = "alt-j";
+      action = "accept";
+    }
+    {
+      key = "alt-k";
+      action = "accept-non-empty";
+    }
+    {
+      key = "alt-q";
+      action = "jump";
+    }
+    {
+      key = "ctrl-q";
+      action = "jump-accept";
+    }
 
-    { key = "alt-a"; action = "select-all"; }
-    { key = "alt-x"; action = "deselect-all"; }
+    {
+      key = "alt-a";
+      action = "select-all";
+    }
+    {
+      key = "alt-x";
+      action = "deselect-all";
+    }
 
-    { key = "ctrl-y"; action = "execute-silent(echo {} | clip)"; }
+    {
+      key = "ctrl-y";
+      action = "execute-silent(echo {} | clip)";
+    }
 
-    { key = "ctrl-s"; action = "toggle-search"; }
-    { key = "ctrl-space"; action = "toggle+down"; }
-    { key = "ctrl-o"; action = "top"; }
+    {
+      key = "ctrl-s";
+      action = "toggle-search";
+    }
+    {
+      key = "ctrl-space";
+      action = "toggle+down";
+    }
+    {
+      key = "ctrl-o";
+      action = "top";
+    }
 
-    { key = "alt-j"; action = "next-history"; }
-    { key = "alt-k"; action = "previous-history"; }
+    {
+      key = "alt-j";
+      action = "next-history";
+    }
+    {
+      key = "alt-k";
+      action = "previous-history";
+    }
   ];
 
   fzfColors = {
@@ -63,7 +153,6 @@
 
   renderBinding = binding:
     "--bind " + lib.escapeShellArg (binding.key + ":" + binding.action);
-
 in {
   # === Readline: declared natively so Home Manager owns ~/.inputrc ===
   programs.readline = {

@@ -7,8 +7,6 @@
   # Everything here is generated natively by Home Manager. No repo paths are
   # referenced, so the nix/ tree stays self-contained.
 
-  xdg.enable = true;
-
   # Home Manager owns ~/.config/user-dirs.dirs. The repo's core/shell/user-dirs
   # file is the Arch/dotty equivalent; on NixOS the same paths are declared
   # here so they are generated rather than linked.
@@ -34,12 +32,6 @@
       MEDIA = "${config.home.homeDirectory}/Media/server";
     };
   };
-
-  # Keep user binaries in ~/.local/bin, not ~/bin.
-  xdg.binHome = "${config.home.homeDirectory}/.local/bin";
-
-  # Use ~/.config and ~/.local/share for third-party apps where possible.
-  home.preferXdgDirectories = true;
 
   xdg.configFile = {
     "ripgrep/config".text = ''

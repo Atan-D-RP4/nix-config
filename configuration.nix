@@ -1,12 +1,91 @@
 # Common NixOS system configuration shared across hosts.
 #
-# Host-specific settings live in hosts/<host>/configuration-override.nix and
-# host hardware is imported separately by flake.nix. Keep this file portable.
+# Host-specific settings live under overrides/hosts/<host>/system/; host
+# hardware is imported separately by the flake.
 {
-  imports = [
-    ./modules/system/base.nix
-    ./modules/system/desktop.nix
-    ./modules/system/dns.nix
-    ./modules/system/performance.nix
+  pkgs,
+  lib,
+  ...
+}: let
+  importNixFiles = import ./lib/import-nix-files.nix {inherit lib;};
+in {
+  imports = importNixFiles ./base/system;
+
+  # === Portable system baseline ===
+
+  nix.settings = {
+    experimental-features = ["nix-command" "flakes"];
+    auto-optimise-store = true;
+    substituters = [
+      "https://cache.lantian.pub/lantian"
+      "https://cache.nixos.org/"
+    ];
+
+    trusted-public-keys = [
+      "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
+    ];
+  };
+
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 30d";
+  };
+
+  boot.kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest;
+
+  networking.networkmanager.enable = true;
+
+  # SSH is used for remote deployment (nixos-rebuild --target-host/--build-host).
+  services.openssh.enable = true;
+
+  programs.fish.enable = true;
+  programs.starship.enable = true;
+
+  virtualisation.docker.enable = true;
+
+  environment.systemPackages = with pkgs; [
+    neovim
+    wget
+    curl
+    git
+    unzip
+    zip
+    p7zip
+    ripgrep
+    fd
+    htop
+    bottom
+    lsof
+    tree
+    jq
+    yq-go
   ];
+
+  environment.sessionVariables = {
+    EDITOR = "nvim";
+    VISUAL = "nvim";
+    PAGER = "less";
+    LESS = "-R -S -i --save-marks -x4";
+  };
+
+  # Kanata is a system service: it needs /dev/uinput and the input group,
+  # which a user service cannot reliably own. Keep its keymap beside this
+  # shared configuration so every host uses the same layout.
+  hardware.uinput.enable = true;
+  services.kanata = {
+    enable = true;
+    keyboards.default = {
+      config = builtins.readFile ./kanata.kbd;
+      # Omit the (defcfg ...) call in the config
+      extraDefCfg = ''
+        process-unmapped-keys yes
+        concurrent-tap-hold yes
+        sequence-input-mode hidden-suppressed
+        override-release-on-activation yes
+        delegate-to-first-layer yes
+        alias-to-trigger-on-load hrw
+      '';
+    };
+  };
 }

@@ -75,7 +75,7 @@ log_step2() {
     
     ALIASES_FILE="$NIX_DIR/extracted-aliases.nix"
     echo "# Extracted shell aliases" > "$ALIASES_FILE"
-    echo "# Add these to modules/home/shell.nix" >> "$ALIASES_FILE"
+    echo "# Add these to base/home/shell.nix" >> "$ALIASES_FILE"
     echo "" >> "$ALIASES_FILE"
     echo "shellAliases = {" >> "$ALIASES_FILE"
     
@@ -108,8 +108,8 @@ log_step3() {
     
     ENV_FILE="$NIX_DIR/extracted-env.nix"
     echo "# Extracted environment variables" > "$ENV_FILE"
-    echo "# Add portable values to modules/home/shell.nix, user values to users/<user>.nix," >> "$ENV_FILE"
-    echo "# or host-only values to hosts/<host>/home-override.nix" >> "$ENV_FILE"
+    echo "# Add portable values to base/home/shell.nix, user values to overrides/users/<user>/home/," >> "$ENV_FILE"
+    echo "# or host-only values to overrides/hosts/<host>/home/" >> "$ENV_FILE"
     echo "" >> "$ENV_FILE"
     echo "sessionVariables = {" >> "$ENV_FILE"
     
@@ -140,7 +140,7 @@ log_step4() {
     
     DOTFILES_FILE="$NIX_DIR/extracted-dotfiles.nix"
     echo "# Extracted dotfile paths" > "$DOTFILES_FILE"
-    echo "# Add these to modules/home/dotfiles.nix" >> "$DOTFILES_FILE"
+    echo "# Add these to base/home/dotfiles.nix" >> "$DOTFILES_FILE"
     echo "" >> "$DOTFILES_FILE"
     
     # Find all link directives in .module.sh files
@@ -162,7 +162,8 @@ log_step4() {
 log_step5() {
     log_info "Step 5: Generating draft Home Manager module from extracted data"
     
-    GENERATED="$NIX_DIR/modules/home/extracted.nix"
+    GENERATED="$NIX_DIR/drafts/home/extracted.nix"
+    mkdir -p "$(dirname "$GENERATED")"
     echo "# Auto-generated from dotfiles migration" > "$GENERATED"
     echo "# Review and customize this file" >> "$GENERATED"
     echo "" >> "$GENERATED"
@@ -216,12 +217,13 @@ main() {
     log_success "Migration complete!"
     log_info "Review the extracted files in $NIX_DIR"
     log_info "Next steps:"
-    log_info "  1. Review extracted-packages.txt and the draft modules/home/extracted.nix"
-    log_info "  2. Port aliases into modules/home/shell.nix (or users/<user>.nix)"
-    log_info "  3. Port env vars into modules/home/shell.nix, users/<user>.nix, or hosts/<host>/home-override.nix"
-    log_info "  4. Review extracted-dotfiles.nix and port into modules/home/dotfiles.nix"
-    log_info "  5. Keep system settings in configuration.nix / modules/system/ and host-only"
-    log_info "     settings in hosts/$HOST/configuration-override.nix; verify hosts/$HOST/hardware-configuration.nix"
+    log_info "  1. Review extracted-packages.txt and the draft drafts/home/extracted.nix"
+    log_info "  2. Port aliases into base/home/shell.nix or overrides/users/<user>/home/"
+    log_info "  3. Port env vars into base/home/shell.nix, overrides/users/<user>/home/,"
+    log_info "     or overrides/hosts/<host>/home/"
+    log_info "  4. Review extracted-dotfiles.nix and port into base/home/dotfiles.nix"
+    log_info "  5. Keep system settings in configuration.nix / base/system/ and host-only"
+    log_info "     settings in overrides/hosts/$HOST/system/; verify hosts/$HOST/hardware-configuration.nix"
     log_info "  6. Wire reviewed modules and host in flake.nix, then run:"
     log_info "     sudo nixos-rebuild switch --flake $NIX_DIR#$HOST"
 }

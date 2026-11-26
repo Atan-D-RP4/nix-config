@@ -23,46 +23,63 @@ long as the selected host exists in the flake and its
 ```
 nix/
 ├── flake.nix
-├── flake.lock                    # pinned to the target's known-good revisions
+├── flake.lock                    # pins the flake inputs
 ├── bootstrap.sh                  # first-switch bootstrap for a /etc/nixos layout
-├── configuration.nix             # common NixOS module: imports modules/system/*
-├── home.nix                      # common Home Manager module: imports modules/home/*
+├── configuration.nix             # shared NixOS baseline and base/system imports
+├── kanata.kbd                    # shared keymap for every registered host
+├── home.nix                      # shared Home Manager defaults and base/home imports
+├── lib/
+│   └── import-nix-files.nix       # one-level discovery of direct regular *.nix files
+├── base/
+│   ├── system/                    # active system config applied to every host
+│   │   ├── desktop.nix
+│   │   ├── dns.nix
+│   │   └── performance.nix
+│   └── home/                      # active Home Manager config applied to every user
+│       ├── desktop.nix
+│       ├── dev.nix
+│       ├── dotfiles.nix
+│       ├── editors.nix
+│       ├── shell.nix
+│       └── terminals.nix
 ├── hosts/
 │   └── nixos-x550jx/
-│       ├── configuration-override.nix # host-only NixOS settings (boot, disks, services)
-│       ├── hardware-configuration.nix
-│       ├── kanata.kbd            # local keymap, read into the store at eval time
-│       └── home-override.nix     # host-only Home Manager settings
-├── users/
-│   └── atan.nix                  # user-specific Home Manager settings
+│       └── hardware-configuration.nix
+├── overrides/
+│   ├── hosts/
+│   │   └── nixos-x550jx/system/configuration.nix
+│   └── users/
+│       └── atan/home/identity.nix
 └── modules/
-    ├── system/
-    │   ├── base.nix              # portable system baseline
-    │   ├── desktop.nix           # niri, DMS + greeter, audio, graphics, portal, fonts
-    │   ├── dns.nix               # local Blocky resolver
-    │   └── performance.nix       # CachyOS-style sysctl / scheduler tuning
-    └── home/
-        ├── shell.nix             # fish, starship, fzf, direnv, atuin, readline
-        ├── editors.nix           # neovim package (no authored config linked)
-        ├── terminals.nix         # native Kitty configuration
-        ├── dev.nix               # git, delta, gh, zellij package, dev packages
-        ├── desktop.nix           # DMS layer/session variables, small desktop tools
-        └── dotfiles.nix          # native XDG dirs, ripgrep, Python startup, fonts
+    └── README.md                  # reusable modules; not auto-imported
 ```
 
-`configuration.nix` composes the common NixOS modules under `modules/system/`;
-`home.nix` composes the common Home Manager modules under `modules/home/`.
-The flake composes the NixOS root with
-`hosts/<host>/configuration-override.nix` and the host's hardware file, and
-composes the Home Manager root with `users/<user>.nix` and
-`hosts/<host>/home-override.nix`. NixOS and Home Manager are separate module
-types: do not import one root into the other. `kanata.kbd` remains beside the
-host-specific system override.
+`configuration.nix` owns the portable NixOS settings, including Kanata and
+`hardware.uinput`; it auto-imports direct, regular `*.nix` files in
+`base/system/`. `home.nix` owns generic Home Manager defaults (`xdg.enable`,
+`home.preferXdgDirectories`, `xdg.binHome`, `EDITOR`, and `VISUAL`) and
+auto-imports direct `*.nix` files in `base/home/`. Both use the shared
+`lib/import-nix-files.nix` helper. Discovery is one level only: it ignores
+directories, symlinks, and non-`.nix` files. Adding a file to `base/` activates
+it for every host or user of that module class; add it to Git before evaluating
+a Git-based flake.
 
-The flake currently registers only `nixos-x550jx` and its `atan` Home Manager
-profile. Creating another host or `users/<name>.nix` file does not register it
-automatically; update the host/user registry in `flake.nix` and define any
-host-specific NixOS account settings in that host's system override.
+`modules/` is reserved for reusable NixOS and Home Manager definitions. Nothing
+there is automatically imported: select reusable modules explicitly from a
+base file or an override. The flake auto-imports direct `*.nix` files only from
+the selected host's `overrides/hosts/<host>/system/` and `.../home/` directories
+and the selected user's `overrides/users/<user>/home/` directory. Keep NixOS
+and Home Manager modules in their respective module systems; the flake imports
+the host hardware file separately. `base/home/dotfiles.nix` retains the custom
+directories and fonts, plus ripgrep and Python startup settings.
+
+Every registered host receives `nix/kanata.kbd` by default; a host needing a
+different layout can override `services.kanata.keyboards.default.config` in a
+host system override using Nix module priorities (for example, `lib.mkForce`).
+The flake currently registers only `nixos-x550jx` and the `atan` profile.
+Adding override files does not register a new host/user: update the registry in
+`flake.nix` as well. Host account and hardware settings belong in the host's
+system override and `hosts/<host>/hardware-configuration.nix` respectively.
 
 These are Nix modules, not sequential config files: import order alone does not
 make a later definition win. Options merge according to their types; where a
@@ -73,15 +90,16 @@ priority (for example `lib.mkForce`).
 
 | Area | State |
 |---|---|
-| System baseline (`base.nix`) | Nix-native: flakes, GC, NetworkManager, SSH, fish, Docker, CLI tools |
-| Desktop stack (`desktop.nix`) | Nix-native: niri, DMS shell + greeter, portals, audio, graphics, fonts, Bluetooth, power, printing |
-| DNS (`dns.nix`) | Nix-native: local Blocky resolver on `127.0.0.1` / `::1` |
-| Performance (`performance.nix`) | Nix-native: CachyOS settings, `ananicy-cpp`, `scx_rustland` |
-| Shell / readline (`shell.nix`) | Nix-native: fish, starship, fzf, direnv, atuin, `~/.inputrc` |
-| Kitty (`terminals.nix`) | Nix-native `programs.kitty`: font, settings, keybindings, fish integration |
-| Dev tools (`dev.nix`) | Nix-native: git / delta / gh, toolchains, zellij package |
-| Neovim (`editors.nix`) | Nix-native default program plus a separately installed nightly overlay package; no authored config linked |
-| Kanata | Host-specific system service reading `hosts/nixos-x550jx/kanata.kbd` |
+| System baseline (`configuration.nix`) | Nix-native: flakes, GC, NetworkManager, SSH, fish, Docker, CLI tools, shared Kanata and uinput |
+| Home Manager baseline (`home.nix`) | Nix-native: generic XDG defaults and editor environment; `base/home/dotfiles.nix` retains custom directories and fonts |
+| Desktop stack (`base/system/desktop.nix`) | Nix-native: niri, DMS shell + greeter, portals, audio, graphics, fonts, Bluetooth, power, printing |
+| DNS (`base/system/dns.nix`) | Nix-native: local Blocky resolver on `127.0.0.1` / `::1` |
+| Performance (`base/system/performance.nix`) | Nix-native: CachyOS settings, `ananicy-cpp`, `scx_rustland` |
+| Shell / readline (`base/home/shell.nix`) | Nix-native: fish, starship, fzf, direnv, atuin, `~/.inputrc` |
+| Kitty (`base/home/terminals.nix`) | Nix-native `programs.kitty`: font, settings, keybindings, fish integration |
+| Dev tools (`base/home/dev.nix`) | Nix-native: git / delta / gh, toolchains, zellij package |
+| Neovim (`base/home/editors.nix`) | Nix-native default program plus a separately installed nightly overlay package; no authored config linked |
+| Kanata | Shared system service reading `nix/kanata.kbd` for every registered host |
 | niri / DMS authored configs | Not migrated yet. No live symlink; the machine keeps its existing dotty-managed or manual config |
 | Zellij / Neovim authored configs | Not migrated yet. No live symlink |
 | `core/` shell files, `mimeapps.list`, lf / ranger | Not migrated yet. No live symlink |
@@ -147,7 +165,7 @@ it does not involve Nix.
 
    The script:
 
-    - requires a configured `nix/hosts/$HOST/configuration-override.nix`,
+     - requires system override modules in `nix/overrides/hosts/$HOST/system/`,
     - adopts `/etc/nixos.orig-*/hardware-configuration.nix` into
      `/etc/nixos/nix/hosts/$HOST/hardware-configuration.nix` when available,
    - makes the tree `root:wheel` with group-write and setgid directories,
@@ -171,17 +189,22 @@ it does not involve Nix.
 
 ### If the machine is not `nixos-x550jx`
 
-The host name, disk layout, and Kanata keymap in
-`nix/hosts/nixos-x550jx/` are for this laptop. For another machine:
+The host name and disk layout in `nix/hosts/nixos-x550jx/` are for this
+laptop; Kanata's default keymap is shared at `nix/kanata.kbd`. For another
+machine:
 
-- create `nix/hosts/<host>/configuration-override.nix`,
-  `hardware-configuration.nix`, and `home-override.nix` for the new host;
+- create `nix/hosts/<host>/hardware-configuration.nix` and direct system
+  override modules under `nix/overrides/hosts/<host>/system/`; add host-specific
+  Home Manager modules under `nix/overrides/hosts/<host>/home/` as needed;
 - regenerate the hardware file on that machine and adjust host-only settings
   (including `resume_offset` for a different swapfile; see
   [Host specifics](#host-specifics));
-- add the host and its users to the registries in `flake.nix`; create each
-  user's Home Manager module under `nix/users/` and define their NixOS account
-  settings in a system module. Outputs are not auto-discovered.
+- add the host and its users to the registry in `flake.nix`; user Home Manager
+  modules go under `nix/overrides/users/<user>/home/`. Define NixOS account
+  settings in the host's system override. Outputs are not auto-discovered, but
+  direct override files are. If the shared Kanata layout is unsuitable, override
+  its keymap in the host system module using a Nix module priority such as
+  `lib.mkForce`.
 
 ## Everyday workflow
 
@@ -261,13 +284,14 @@ or with `sudo` as appropriate.
 - **Groups**: the user is in `wheel`, `networkmanager`, `docker`, `video`,
   `audio`, `input`, `uinput`. Log out and back in after the first switch.
 - **Kanata** is a system service (`kanata-default.service`) because it needs
-  `/dev/uinput` and the input devices. Its keymap is
-  `nix/hosts/nixos-x550jx/kanata.kbd`, read into the store by
-   `hosts/nixos-x550jx/configuration-override.nix`; the `defcfg` options are
-   supplied separately through `extraDefCfg`. Edit the keymap and rebuild, or
-   restart the service after the new config is in the store:
+  `/dev/uinput` and the input devices. `nix/configuration.nix` reads the shared
+  `nix/kanata.kbd` keymap into the store for all hosts; the `defcfg` options
+  are supplied separately through `extraDefCfg`. Edit the keymap and rebuild,
+  or restart the service after the new config is in the store:
   `sudo systemctl restart kanata-default`.
-  `hardware.uinput.enable` provides the kernel module, udev rule, and group.
+  The same root enables `hardware.uinput` for the kernel module, udev rule,
+  and group. A host-specific keymap can override the shared default via Nix
+  module priorities.
 - **Niri**: `programs.niri.enable` installs and starts niri. The authored niri
   config is not managed by this flake yet, so `Mod+Shift+r` reloads the
   machine's existing config. Once the config is ported, this README will
@@ -278,8 +302,13 @@ or with `sudo` as appropriate.
   config also launches DMS through `app2unit`, remove that duplicate launch
   before switching. DMS settings under `~/.config/DankMaterialShell` are not
   managed by Nix yet and keep their existing machine-local contents.
+- **Audio**: PipeWire enables WirePlumber by default. The shared Home Manager
+  module starts EasyEffects with the graphical user session; presets remain
+  user-editable under `~/.local/share/easyeffects/`. Do not also launch it
+  from a machine-local Niri startup config on NixOS. The repo's Niri config
+  retains its EasyEffects launch for Arch/CachyOS only.
 - **Portals**: the system-level portal backends are configured in
-   `modules/system/desktop.nix`. The niri config, when present, guards the
+    `base/system/desktop.nix`. The niri config, when present, guards the
   Arch-only `/usr/lib/xdg-desktop-portal*` spawns and `killall`; on NixOS the
   portals are systemd user units, so those lines are no-ops.
 - **Session env**: `TERMINAL=kitty`, `BROWSER=zen-beta`, and `EDITOR=nvim` are
@@ -287,13 +316,13 @@ or with `sudo` as appropriate.
   The module also exports the five `DMS_*_LAYER` variables to the systemd user
   manager and the Home Manager session environment.
 - **Lua IPC**: niri's `init.lua`/`events.lua` need `luajit`, `dkjson`, and
-   `luv`; `LUA_PATH`/`LUA_CPATH` are set in `modules/system/desktop.nix` for
+    `luv`; `LUA_PATH`/`LUA_CPATH` are set in `base/system/desktop.nix` for
   when that config is used.
 - **DNS**: NetworkManager is told not to manage `/etc/resolv.conf`; Blocky
   listens locally on `127.0.0.1` and `::1`. If DNS does not resolve after the
   first switch, check `systemctl status blocky`.
 - **Performance**: CachyOS settings, `ananicy-cpp`, and the `scx_rustland`
-   scheduler are enabled by `modules/system/performance.nix`.
+    scheduler are enabled by `base/system/performance.nix`.
 
 ## Host specifics
 
@@ -306,14 +335,14 @@ or with `sudo` as appropriate.
   `hardware-configuration.nix`; `resume_offset = 533760` is for this
   machine's swapfile. If the swapfile is recreated, recompute the offset
   (`btrfs inspect-internal map-swapfile -r /swap/swapfile`) and update
-   `hosts/nixos-x550jx/configuration-override.nix`.
+    `overrides/hosts/nixos-x550jx/system/configuration.nix`.
 - **zswap**: lz4 compression, 30% of RAM as the pool limit, `zsmalloc`,
   shrinker enabled, 90% accept threshold. `maxPoolPercent` is a percentage of
   RAM, not an 8 GiB pool size.
 - **Snapper**: `/home` only, hourly timeline snapshots, 12 hourly / 7 daily /
   4 weekly / 3 monthly.
-- **GPU**: Intel HD4600 only. The GTX 950M is intentionally left without a
-  proprietary driver; enable `hardware.nvidia` + PRIME manually if needed
-  (Maxwell needs the 580 branch, `open = false`).
+- **GPU**: Intel HD4600 alongside the GTX 950M. The host enables the
+  proprietary NVIDIA `legacy_580` driver (`open = false`) and PRIME offload
+  for the GTX 950M; Intel remains the primary GPU.
 - **Networking / locale**: NetworkManager plus `wpa_supplicant`,
   `Asia/Kolkata`, `en_US.UTF-8`, US console keymap.
