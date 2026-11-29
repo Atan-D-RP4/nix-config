@@ -250,7 +250,7 @@ in {
     '';
   };
 
-  # === Fish (login shell on NixOS) ===
+  # === Fish shell configuration ===
   programs.fish = {
     enable = true;
 

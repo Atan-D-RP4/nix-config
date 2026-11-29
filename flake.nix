@@ -15,13 +15,13 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-    # The DMS package and user service are configured in base/system/desktop.nix.
+    # The DMS package and user service are configured by opted-in Home Manager users.
     dms = {
       url = "github:AvengeMedia/DankMaterialShell/stable";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # The greeter comes from the upstream dms-greeter flake module.
+    # Opted-in Niri hosts import the upstream dms-greeter flake module.
     dms-greeter = {
       url = "github:AvengeMedia/dank-greeter";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -50,7 +50,6 @@
     nixpkgs,
     home-manager,
     zen-browser,
-    dms-greeter,
     nix-cachyos-kernel,
     ...
   } @ inputs: let
@@ -60,9 +59,21 @@
         users = ["atan"];
       };
     };
+    userProfiles = {
+      atan.desktopProfiles = ["niri-dms"];
+    };
+    desktopProfiles = {
+      niri-dms = {
+        systemModules = [./modules/system/niri-session.nix];
+        homeModules = [./modules/home/niri-dms.nix];
+      };
+    };
     defaultHost = "nixos-x550jx";
     defaultUser = builtins.head hosts.${defaultHost}.users;
     importNixFiles = import ./lib/import-nix-files.nix {lib = nixpkgs.lib;};
+    profilesForUser = username: userProfiles.${username}.desktopProfiles or [];
+    profilesForHost = host:
+      nixpkgs.lib.unique (nixpkgs.lib.concatMap profilesForUser host.users);
 
     mkHomeModules = hostName: username: let
       localHomeModule = "/home/${username}/.config/nix/home.nix";
@@ -71,6 +82,9 @@
       [./home.nix]
       ++ importNixFiles ./overrides/users/${username}/home
       ++ importNixFiles ./overrides/hosts/${hostName}/home
+      ++ nixpkgs.lib.concatMap
+      (profile: desktopProfiles.${profile}.homeModules)
+      (profilesForUser username)
       ++ nixpkgs.lib.optional
       (impureEvaluation && builtins.pathExists localHomeModule)
       localHomeModule;
@@ -177,27 +191,32 @@
             ./hosts/${hostName}/hardware-configuration.nix
           ]
           ++ importNixFiles ./overrides/hosts/${hostName}/system
+          ++ nixpkgs.lib.concatMap
+          (username: importNixFiles ./overrides/users/${username}/system)
+          host.users
+          ++ nixpkgs.lib.concatMap
+          (profile: desktopProfiles.${profile}.systemModules)
+          (profilesForHost host)
           ++ [
-          home-manager.nixosModules.home-manager
-          dms-greeter.nixosModules.default
-          cachyosSettingsModule
+            home-manager.nixosModules.home-manager
+            cachyosSettingsModule
 
-          {
-            home-manager = {
-              useGlobalPkgs = true;
+            {
+              home-manager = {
+                useGlobalPkgs = true;
 
-              # Keep HM packages in the user's profile; the embedded NixOS
-              # module is the sole activation owner on this host.
-              useUserPackages = true;
+                # Keep HM packages in the user's profile; the embedded NixOS
+                # module is the sole activation owner on this host.
+                useUserPackages = true;
 
-              extraSpecialArgs = {inherit inputs;};
-              sharedModules = [zen-browser.homeModules.beta];
-              users = nixpkgs.lib.genAttrs host.users (username: {
-                imports = mkHomeModules hostName username;
-                _module.args.username = username;
-              });
-            };
-          }
+                extraSpecialArgs = {inherit inputs;};
+                sharedModules = [zen-browser.homeModules.beta];
+                users = nixpkgs.lib.genAttrs host.users (username: {
+                  imports = mkHomeModules hostName username;
+                  _module.args.username = username;
+                });
+              };
+            }
           ];
       };
   in {

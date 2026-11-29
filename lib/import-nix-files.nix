@@ -4,7 +4,8 @@
     then builtins.readDir directory
     else {};
 
-  names = builtins.filter
+  names =
+    builtins.filter
     (name: entries.${name} == "regular" && lib.hasSuffix ".nix" name)
     (builtins.attrNames entries);
 in

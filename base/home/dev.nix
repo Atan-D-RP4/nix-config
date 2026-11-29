@@ -239,7 +239,9 @@
     PYTHONSTARTUP = "$HOME/.pythonstartup";
   };
 
-  home.sessionPath = [
+  # Keep language toolchain shims ahead of ~/.local/bin, as in the former
+  # explicit import order; auto-discovery sorts module filenames.
+  home.sessionPath = lib.mkBefore [
     "${config.xdg.dataHome}/cargo/bin"
     "${config.xdg.dataHome}/deno/bin"
   ];

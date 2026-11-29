@@ -32,11 +32,11 @@ nix/
 │   └── import-nix-files.nix       # one-level discovery of direct regular *.nix files
 ├── base/
 │   ├── system/                    # active system config applied to every host
-│   │   ├── desktop.nix
+│   │   ├── desktop.nix            # shared desktop plumbing (not Niri/greetd)
 │   │   ├── dns.nix
 │   │   └── performance.nix
 │   └── home/                      # active Home Manager config applied to every user
-│       ├── desktop.nix
+│       ├── desktop.nix            # shared desktop tools (not DMS)
 │       ├── dev.nix
 │       ├── dotfiles.nix
 │       ├── editors.nix
@@ -47,11 +47,17 @@ nix/
 │       └── hardware-configuration.nix
 ├── overrides/
 │   ├── hosts/
-│   │   └── nixos-x550jx/system/configuration.nix
+│   │   └── nixos-x550jx/system/
+│   │       └── configuration.nix   # host-only settings
 │   └── users/
-│       └── atan/home/identity.nix
+│       └── atan/
+│           ├── system/            # NixOS account settings, auto-imported
+│           └── home/
+│               └── identity.nix
 └── modules/
-    └── README.md                  # reusable modules; not auto-imported
+    ├── system/niri-session.nix   # reusable Niri session + DMS greeter
+    ├── home/niri-dms.nix         # reusable per-user DMS shell/service
+    └── README.md                 # selected via flake desktopProfiles
 ```
 
 `configuration.nix` owns the portable NixOS settings, including Kanata and
@@ -64,22 +70,39 @@ directories, symlinks, and non-`.nix` files. Adding a file to `base/` activates
 it for every host or user of that module class; add it to Git before evaluating
 a Git-based flake.
 
-`modules/` is reserved for reusable NixOS and Home Manager definitions. Nothing
-there is automatically imported: select reusable modules explicitly from a
-base file or an override. The flake auto-imports direct `*.nix` files only from
-the selected host's `overrides/hosts/<host>/system/` and `.../home/` directories
-and the selected user's `overrides/users/<user>/home/` directory. Keep NixOS
-and Home Manager modules in their respective module systems; the flake imports
-the host hardware file separately. `base/home/dotfiles.nix` retains the custom
-directories and fonts, plus ripgrep and Python startup settings.
+`modules/` holds reusable NixOS and Home Manager definitions; placing a file
+there does not activate it. The flake registry's `desktopProfiles` maps each
+desktop to its system and home modules, and each registered user selects a list
+of profiles. A host imports the **union** of profiles selected by its users into
+NixOS. Required session packages are installed only when a user requests that
+profile; once installed on a host, its greeter session is offered to **all local
+users**, even users who did not select its Home Manager modules. Each user's
+Home Manager configuration imports only that user's selected profile modules.
+The shared desktop baseline does not unconditionally enable Niri or DMS.
+
+The flake also auto-imports direct, regular `*.nix` files from the registered
+host's `overrides/hosts/<host>/system/` and `.../home/` directories and each
+registered user's `overrides/users/<user>/system/` (NixOS account settings) and
+`.../home/` (Home Manager settings) directories. Discovery is one level only;
+keep NixOS and Home Manager modules in their respective module systems. The
+flake imports host hardware separately. `base/home/dotfiles.nix` retains the
+custom directories and fonts, plus ripgrep and Python startup settings.
+
+Currently `atan` selects the sole desktop profile, `niri-dms`, on
+`nixos-x550jx`: it pairs `modules/system/niri-session.nix` (Niri session and
+DMS greeter) with `modules/home/niri-dms.nix` (DMS shell and user service).
+The machine/user-owned Niri config is deliberately not migrated. No other
+desktop profile, host, or user is registered; in particular, COSMIC is not
+configured.
 
 Every registered host receives `nix/kanata.kbd` by default; a host needing a
 different layout can override `services.kanata.keyboards.default.config` in a
 host system override using Nix module priorities (for example, `lib.mkForce`).
-The flake currently registers only `nixos-x550jx` and the `atan` profile.
-Adding override files does not register a new host/user: update the registry in
-`flake.nix` as well. Host account and hardware settings belong in the host's
-system override and `hosts/<host>/hardware-configuration.nix` respectively.
+The flake currently registers only `nixos-x550jx` and user `atan`. Adding
+override files does not register a new host or user: update the registry in
+`flake.nix` as well. Account settings belong in the user's `system/` override;
+host-only settings and hardware belong in the host's system override and
+`hosts/<host>/hardware-configuration.nix` respectively.
 
 These are Nix modules, not sequential config files: import order alone does not
 make a later definition win. Options merge according to their types; where a
@@ -92,7 +115,9 @@ priority (for example `lib.mkForce`).
 |---|---|
 | System baseline (`configuration.nix`) | Nix-native: flakes, GC, NetworkManager, SSH, fish, Docker, CLI tools, shared Kanata and uinput |
 | Home Manager baseline (`home.nix`) | Nix-native: generic XDG defaults and editor environment; `base/home/dotfiles.nix` retains custom directories and fonts |
-| Desktop stack (`base/system/desktop.nix`) | Nix-native: niri, DMS shell + greeter, portals, audio, graphics, fonts, Bluetooth, power, printing |
+| Shared desktop (`base/system/desktop.nix`) | Nix-native: portals, audio, graphics, fonts, Bluetooth, power, printing; no Niri session or greeter opt-in |
+| Niri session / DMS greeter (`niri-dms` profile's NixOS module) | Nix-native; installed on `nixos-x550jx` because `atan` selects the profile, then offered to all local users at the greeter |
+| DMS shell / service (`niri-dms` profile's Home Manager module) | Nix-native for `atan` only; user unit is bound to `niri.service` and runs only in Niri |
 | DNS (`base/system/dns.nix`) | Nix-native: local Blocky resolver on `127.0.0.1` / `::1` |
 | Performance (`base/system/performance.nix`) | Nix-native: CachyOS settings, `ananicy-cpp`, `scx_rustland` |
 | Shell / readline (`base/home/shell.nix`) | Nix-native: fish, starship, fzf, direnv, atuin, `~/.inputrc` |
@@ -100,7 +125,8 @@ priority (for example `lib.mkForce`).
 | Dev tools (`base/home/dev.nix`) | Nix-native: git / delta / gh, toolchains, zellij package |
 | Neovim (`base/home/editors.nix`) | Nix-native default program plus a separately installed nightly overlay package; no authored config linked |
 | Kanata | Shared system service reading `nix/kanata.kbd` for every registered host |
-| niri / DMS authored configs | Not migrated yet. No live symlink; the machine keeps its existing dotty-managed or manual config |
+| Niri authored config | Intentionally machine/user-owned; not migrated or symlinked by this flake |
+| DMS settings | Existing files remain user-owned and writable; the current Home Manager profile declares no DMS settings |
 | Zellij / Neovim authored configs | Not migrated yet. No live symlink |
 | `core/` shell files, `mimeapps.list`, lf / ranger | Not migrated yet. No live symlink |
 
@@ -112,7 +138,9 @@ legacy extraction helper for the old dotfiles layout; the flake does not import
 it, and its output is not authoritative.
 Until an application config is ported, that application keeps whatever file
 already exists in `$HOME` (for example a dotty-managed config), and changing
-it does not involve Nix.
+it does not involve Nix. Niri is intentionally such a machine/user-owned config;
+the DMS shell/service is Home Manager-managed for opted-in users, while their
+existing DMS settings remain outside Nix until explicitly ported.
 
 ## Deploy
 
@@ -120,8 +148,8 @@ it does not involve Nix.
 
 1. Install NixOS normally. On first boot, open a shell as the sudo-capable
     user that will own the desktop. The current host registry selects the
-    `atan` Home Manager profile; update `flake.nix` and the host's system
-    override when configuring a different account.
+    `atan` user and its `niri-dms` desktop profile; update the registry in
+    `flake.nix` and the user's system account override for a different account.
 
 2. Put `nix/` on the machine. Either clone the whole dotfiles repo (needed if
    you also want the rest of the dotfiles checkout), or copy only `nix/`.
@@ -165,7 +193,7 @@ it does not involve Nix.
 
    The script:
 
-     - requires system override modules in `nix/overrides/hosts/$HOST/system/`,
+    - requires system override modules in `nix/overrides/hosts/$HOST/system/`,
     - adopts `/etc/nixos.orig-*/hardware-configuration.nix` into
      `/etc/nixos/nix/hosts/$HOST/hardware-configuration.nix` when available,
    - makes the tree `root:wheel` with group-write and setgid directories,
@@ -199,12 +227,17 @@ machine:
 - regenerate the hardware file on that machine and adjust host-only settings
   (including `resume_offset` for a different swapfile; see
   [Host specifics](#host-specifics));
-- add the host and its users to the registry in `flake.nix`; user Home Manager
-  modules go under `nix/overrides/users/<user>/home/`. Define NixOS account
-  settings in the host's system override. Outputs are not auto-discovered, but
-  direct override files are. If the shared Kanata layout is unsuitable, override
-  its keymap in the host system module using a Nix module priority such as
-  `lib.mkForce`.
+- add the host and its users to the registry in `flake.nix`, assigning each
+  user's desired `desktopProfiles`. A user's NixOS account modules go under
+  `nix/overrides/users/<user>/system/`, and Home Manager overrides under
+  `nix/overrides/users/<user>/home/`. Outputs are not auto-discovered, but direct
+  override files are. A host gets only the system desktop profiles requested by
+  its registered users; any resulting greeter session is available to all its
+  local users. To offer another desktop later, define its system and home
+  modules and add it to `desktopProfiles` before selecting it for a user; there
+  is no extra desktop or COSMIC configuration today. If the shared Kanata layout
+  is unsuitable, override its keymap in the host system module using a Nix
+  module priority such as `lib.mkForce`.
 
 ## Everyday workflow
 
@@ -245,10 +278,11 @@ not put secrets in Nix options, since evaluated configuration can be stored in
 the world-readable Nix store. For a reproducible build, omit `--impure`.
 
 Because there are no live symlinks, editing a managed config has no effect
-until the rebuild. Kitty, readline, fish, git, and the rest of the baseline
-are generated from the modules above. Configs that are not migrated yet
-(niri, DMS, zellij, Neovim) are still edited in their existing machine-local
-files and are outside this workflow.
+until the rebuild. Kitty, readline, fish, and git are generated from the
+modules above; the DMS settings options are exposed but left empty by the
+current profile, so existing settings remain user-editable. Niri's authored config remains
+machine/user-owned and is edited outside this workflow, as are zellij and
+Neovim authored configs that have not been migrated.
 
 To check evaluation without switching:
 
@@ -292,31 +326,38 @@ or with `sudo` as appropriate.
   The same root enables `hardware.uinput` for the kernel module, udev rule,
   and group. A host-specific keymap can override the shared default via Nix
   module priorities.
-- **Niri**: `programs.niri.enable` installs and starts niri. The authored niri
-  config is not managed by this flake yet, so `Mod+Shift+r` reloads the
-  machine's existing config. Once the config is ported, this README will
-  describe it as Nix-managed.
-- **DMS**: `programs.dms-shell` installs the pinned DMS package and enables its
-  systemd user service; the native greeter module manages greetd. The service
-  receives the five overlay-layer variables. If an existing machine-local niri
-  config also launches DMS through `app2unit`, remove that duplicate launch
-  before switching. DMS settings under `~/.config/DankMaterialShell` are not
-  managed by Nix yet and keep their existing machine-local contents.
+- **Niri / greeter**: `atan` selects the `niri-dms` desktop profile in the flake
+  registry; the host imports its reusable NixOS Niri session and DMS greeter
+  module because one of its users requested it. The greeter manages greetd.
+  The Niri session is available to every local user at this greeter, not only
+  users whose Home Manager profile includes DMS. The authored Niri config remains
+  machine/user-owned: `Mod+Shift+r` reloads the machine's existing config.
+- **DMS**: `atan`'s selected profile imports the reusable per-user Home Manager
+  DMS shell/service module. Its user unit is bound to `niri.service` and runs
+  only in a Niri session, not every graphical session. A future registered user
+  can select the same profile without changing the shared Home Manager
+  baseline. The repo's Niri config skips its `app2unit` DMS launch on NixOS;
+  keep one launch mechanism if that config changes. Existing DMS settings under
+  `~/.config/DankMaterialShell` and `~/.config/dms` remain user-owned and
+  writable: the DMS module exposes settings options, but the current profile
+  leaves them empty and does not generate replacement settings files. They can
+  be declared deliberately later if settings are ported.
 - **Audio**: PipeWire enables WirePlumber by default. The shared Home Manager
   module starts EasyEffects with the graphical user session; presets remain
   user-editable under `~/.local/share/easyeffects/`. Do not also launch it
   from a machine-local Niri startup config on NixOS. The repo's Niri config
   retains its EasyEffects launch for Arch/CachyOS only.
-- **Portals**: the system-level portal backends are configured in
-    `base/system/desktop.nix`. The niri config, when present, guards the
+- **Portals**: the shared system portal backends are configured in
+  `base/system/desktop.nix`; Niri's portal preferences are in
+  `modules/system/niri-session.nix`. The Niri config, when present, guards the
   Arch-only `/usr/lib/xdg-desktop-portal*` spawns and `killall`; on NixOS the
   portals are systemd user units, so those lines are no-ops.
 - **Session env**: `TERMINAL=kitty`, `BROWSER=zen-beta`, and `EDITOR=nvim` are
-  set as NixOS session variables so niri's binds resolve after greetd login.
-  The module also exports the five `DMS_*_LAYER` variables to the systemd user
-  manager and the Home Manager session environment.
-- **Lua IPC**: niri's `init.lua`/`events.lua` need `luajit`, `dkjson`, and
-    `luv`; `LUA_PATH`/`LUA_CPATH` are set in `base/system/desktop.nix` for
+  set for the desktop so Niri's binds resolve after greetd login. The opted-in
+  DMS Home Manager module exports the five `DMS_*_LAYER` variables to the
+  systemd user manager and the Home Manager session environment.
+- **Lua IPC**: Niri's `init.lua`/`events.lua` need `luajit`, `dkjson`, and
+  `luv`; `LUA_PATH`/`LUA_CPATH` are set in `modules/system/niri-session.nix` for
   when that config is used.
 - **DNS**: NetworkManager is told not to manage `/etc/resolv.conf`; Blocky
   listens locally on `127.0.0.1` and `::1`. If DNS does not resolve after the
