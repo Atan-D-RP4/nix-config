@@ -13,7 +13,7 @@
   networking.wireless.enable = true;
 
   time.timeZone = "Asia/Kolkata";
-  i18n.defaultLocale = "en_US.UTF-8";
+  i18n.defaultLocale = "en_GB.UTF-8";
 
   console = {
     font = "Lat2-Terminus16";
@@ -100,6 +100,7 @@
   };
 
   hardware.enableRedistributableFirmware = true;
+  hardware.wirelessRegulatoryDatabase = true;
   hardware.cpu.intel.updateMicrocode = true;
 
   hardware.graphics.extraPackages = with pkgs; [
@@ -161,8 +162,5 @@
     pciutils
     usbutils
     lm_sensors
-    wget
-    curl
-    git
   ];
 }

@@ -11,8 +11,6 @@
     file.".hushlogin".text = "";
   };
 
-  programs.zen-browser = {
-    enable = true;
-    setAsDefaultBrowser = true;
-  };
+  # Apply further user-specific overrides here or in files beside this one, e.g.
+  # overrides/users/atan/home/new_override.nix, which will be auto-imported by flake.nix.
 }

@@ -32,7 +32,7 @@
       # GitHub SSH URL.
       url = {
         "git@github.com:Atan-D-RP4/".insteadOf = "gha:";
-        "git@github.com:".insteadOf = "gh>:";
+        "git@github.com:".insteadOf = "gh:";
       };
 
       status = {
@@ -67,26 +67,36 @@
         autoSetupRemote = true;
         followTags = true;
         default = "simple";
-        pushOption = "force-with-lease";
+
+        # Do not set `push.pushOption = "force-with-lease"`: that option is
+        # for server-side push options, not git's --force-with-lease. Use the
+        # `pushf` alias below when a forced push is actually intended.
       };
 
       pull = {
         # Prevent merge conflicts when running [[man:git-pull][git pull]], just failing the pull
         # altogether but keeping the newly fetched changes ready for a following merge or rebase.
+        # `pull.rebase` is intentionally unset: `pull.ff = "only"` is the
+        # effective policy, and setting both makes git abort before rebasing.
+        # `default` is not a git setting; it is kept only for parity with the
+        # CachyOS config.
         default = "current";
         ff = "only";
-        rebase = true;
       };
 
       rebase = {
-        # Automatically rebase any changes when pulling from a remote repository.
+        # Settings for manual rebases; these are not used by `git pull`.
         autostash = true;
         autosquash = true;
+        # `interactive` and `autoupdate` are not documented git settings; kept
+        # only for parity with the CachyOS config.
         interactive = "preserve";
+        autoupdate = true;
+        # CachyOS used the deprecated `rebase.merge` spelling; `backend` is
+        # the current equivalent.
         backend = "merge";
         rebaseMerges = true;
         missingCommitsCheck = "warn";
-        autoupdate = true;
         updateRefs = true;
       };
 
@@ -129,13 +139,6 @@
         # Don't force reviewing and annotating each patch before sending.
         annotate = false;
 
-        # smtpuser = mohkale
-        # from = mohkale@kisara.moe
-        # smtpserver = mail.kisara.moe
-        # smtpencryption = tls
-        # smtpserverport = 587
-        # SMTP server configuration for kisara.
-
         # smtpuser = USERNAME@gmail.com
         # from = USERNAME@gmail.com
         # smtpserver = smtp.gmail.com
@@ -144,7 +147,7 @@
         # SMTP server configuration for GMail.
       };
 
-      credential."mail.kisara.moe".helper = "store";
+      # credential."mail.kisara.moe".helper = "store";
       credential."smtp.gmail.com".helper = "store";
 
       alias = {
@@ -152,7 +155,10 @@
         s = "status -s";
         a = "add";
         b = "branch";
-        cl = "!dot-git-clone";
+        # The CachyOS config repeated `b` for blame, so the later value won and
+        # `git b` actually ran blame. Keep branch as `b` and expose blame here.
+        bl = "blame -w -M -C -C -C";
+        # cl = "!dot-git-clone";
         d = "diff";
         l = "log --oneline --pretty=format:'%C(bold blue)%h%Creset %C(bold green)(%ar)%Creset %C(bold red)%d%Creset %s %C(dim white)<%an>%Creset' --abbrev-commit";
         ch = "checkout";
@@ -160,7 +166,7 @@
         rcls = "config --list";
         unstage = "reset HEAD --";
         undo = "reset HEAD~";
-        z = "!git-fzlog";
+        # z = "!git-fzlog";
         permission-reset = "!git diff -p -R | grep -E \"^(diff|(old|new) mode)\" | git apply";
       };
 
@@ -194,33 +200,9 @@
 
   # === Development packages ===
   home.packages = with pkgs; [
-    zellij
-    python3
-    nodejs
-    go
-    cargo
-    rustc
-    rust-analyzer
-
-    gcc
-    gnumake
-    cmake
-    pkg-config
-
-    lazygit
-    delta
-    gh
-
-    # docker-compose
-
     sqlite
+    glow
     # httpie
-    jq
-    # yq-go
-
-    shellcheck
-    shfmt
-    stylua
   ];
 
   home.sessionVariables = {

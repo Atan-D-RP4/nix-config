@@ -1,10 +1,10 @@
+# === Performance / scheduler tuning (CachyOS parity) ===
 {
   config,
   lib,
   pkgs,
   ...
 }: {
-  # === Performance / scheduler tuning (CachyOS parity) ===
 
   cachyos.settings = {
     enable = true;

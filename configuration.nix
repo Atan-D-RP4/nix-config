@@ -1,4 +1,4 @@
-# Common NixOS system configuration shared across hosts.
+# Common NixOS system base configuration shared across hosts.
 #
 # Host-specific settings live under overrides/hosts/<host>/system/; host
 # hardware is imported separately by the flake.
@@ -11,25 +11,29 @@
 in {
   imports = importNixFiles ./base/system;
 
-  # === Portable system baseline ===
+  nix = {
+    # Use a separate configuration file for the GitHub token, so it can be
+    # managed by a different tool (e.g. pass) and not be checked into the
+    # repo. The file is expected to contain a single line with the token.
+    extraOptions = "!include /etc/nix/github-token.conf";
+    settings = {
+      experimental-features = ["nix-command" "flakes"];
+      auto-optimise-store = true;
+      substituters = [
+        "https://cache.lantian.pub/lantian"
+        "https://cache.nixos.org/"
+      ];
 
-  nix.settings = {
-    experimental-features = ["nix-command" "flakes"];
-    auto-optimise-store = true;
-    substituters = [
-      "https://cache.lantian.pub/lantian"
-      "https://cache.nixos.org/"
-    ];
+      trusted-public-keys = [
+        "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
+      ];
+    };
 
-    trusted-public-keys = [
-      "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
-    ];
-  };
-
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than 30d";
+    gc = {
+      automatic = true;
+      dates = "weekly";
+      options = "--delete-older-than 30d";
+    };
   };
 
   boot.kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest;
@@ -45,17 +49,18 @@ in {
   virtualisation.docker.enable = true;
 
   environment.systemPackages = with pkgs; [
-    neovim
     wget
     curl
     git
+
     unzip
     zip
     p7zip
+
     ripgrep
+    neovim
     fd
-    htop
-    bottom
+    btop
     lsof
     tree
     jq
@@ -67,6 +72,8 @@ in {
     VISUAL = "nvim";
     PAGER = "less";
     LESS = "-R -S -i --save-marks -x4";
+
+    MESA_SHADER_CACHE_MAX_SIZE = "12G";
   };
 
   # Kanata is a system service: it needs /dev/uinput and the input group,

@@ -184,6 +184,9 @@
               nixpkgs.overlays = [
                 blockyOverlay
                 nix-cachyos-kernel.overlays.pinned
+                # Make `pkgs.neovim`/`pkgs.neovim-unwrapped` the nightly build
+                # everywhere, including Home Manager via `useGlobalPkgs`.
+                inputs.neovim-nightly-overlay.overlays.default
               ];
             }
 
@@ -203,8 +206,8 @@
 
             {
               home-manager = {
+                # Use the global package set for Home Manager users on this host.
                 useGlobalPkgs = true;
-
                 # Keep HM packages in the user's profile; the embedded NixOS
                 # module is the sole activation owner on this host.
                 useUserPackages = true;

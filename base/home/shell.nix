@@ -406,6 +406,7 @@ in {
 
     # Telemetry preferences
     DO_NOT_TRACK = "1";
+    GH_TELEMETRY = "false";
     HOMEBREW_NO_ANALYTICS = "1";
     SAM_CLI_TELEMETRY = "0";
     AZURE_CORE_COLLECT_TELEMETRY = "0";

@@ -11,15 +11,25 @@
 in {
   imports = importNixFiles ./base/home;
 
-  xdg.enable = true;
-  home.preferXdgDirectories = true;
-  xdg.binHome = "${config.home.homeDirectory}/.local/bin";
+  xdg = {
+    enable = true;
+    userDirs = {
+      enable = true;
+      createDirectories = true;
+    };
+    mimeApps.enable = true;
+    binHome = "${config.home.homeDirectory}/.local/bin";
+  };
 
-  home.sessionVariables = {
-    EDITOR = "nvim";
-    VISUAL = "nvim";
-    LANG = "en_GB.UTF-8";
-    LC_MESSAGES = "C";
-    MANPAGER = "nvim +Man!";
+  home = {
+    preferXdgDirectories = true;
+    sessionVariables = {
+      EDITOR = "nvim";
+      VISUAL = "nvim";
+      LANG = "en_GB.UTF-8";
+      LC_MESSAGES = "C";
+      MANPAGER = "nvim +Man!";
+      MOZ_ENABLE_WAYLAND = "1";
+    };
   };
 }

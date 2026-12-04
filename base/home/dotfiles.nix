@@ -29,7 +29,7 @@
       GAMES = "${config.home.homeDirectory}/Media/games";
       BIN = "${config.home.homeDirectory}/.local/bin";
       LIB = "${config.home.homeDirectory}/.local/lib";
-      MEDIA = "${config.home.homeDirectory}/Media/server";
+      MEDIA = "${config.home.homeDirectory}/Media/";
     };
   };
 
@@ -66,8 +66,10 @@
     atexit.register(save_history)
   '';
 
-  # === Dotfiles-specific XDG variables (the rest are managed by HM) ===
 
+  # None standard XDG variables are set here, rather than in the shell.nix file, so that
+  # they are available to all shells and GUI apps, including those launched by
+  # the window manager. The shell.nix file is only sourced by interactive shells.
   home.sessionVariables = {
     XDG_BIN_DIR = "${config.home.homeDirectory}/.local/bin";
     XDG_DEV_HOME = "${config.home.homeDirectory}/Develop";

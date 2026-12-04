@@ -29,6 +29,16 @@
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
+
+    extraConfig.pipewire."92-low-latency" = {
+      "context.properties" = {
+        "default.clock.rate" = 48000;
+        "default.clock.allowed-rates" = [ 48000 ];
+        "default.clock.quantum" = 256;
+        "default.clock.min-quantum" = 64;
+        "default.clock.max-quantum" = 1024;
+      };
+    };
   };
 
   security.rtkit.enable = true; # Enable rtkit for real-time scheduling of audio threads (e.g. PipeWire, JACK, etc.).
@@ -56,11 +66,16 @@
     maple-mono.CN
     nerd-fonts.jetbrains-mono
     nerd-fonts.symbols-only
+    corefonts
   ];
 
   programs.thunar.enable = true;
   services.tumbler.enable = true;
   services.gvfs.enable = true;
+
+  # OnlyOffice uses the Microsoft core fonts; allow just that unfree package.
+  nixpkgs.config.allowUnfreePredicate = pkg:
+    builtins.elem (pkgs.lib.getName pkg) [ "corefonts" ];
 
   environment.sessionVariables = {
     NIX_PAGER = "nvim +Man!";
@@ -81,7 +96,6 @@
     ripgrep
     fd
     ffmpeg
-    btop
     fastfetch
     mesa-demos
   ];
