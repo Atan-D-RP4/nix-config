@@ -5,7 +5,6 @@
   pkgs,
   ...
 }: {
-
   cachyos.settings = {
     enable = true;
     journal.enable = lib.mkForce false;
@@ -31,8 +30,12 @@
     rulesProvider = pkgs.ananicy-rules-cachyos;
   };
 
-  services.scx = {
+  services.scx-loader = {
     enable = true;
-    scheduler = "scx_rustland";
+    schedsPackages = [pkgs.scx.rustscheds];
+    config = {
+      default_sched = "scx_lavd";
+      default_mode = "Gaming";
+    };
   };
 }

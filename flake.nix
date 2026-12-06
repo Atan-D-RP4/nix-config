@@ -2,10 +2,10 @@
   description = "Atan's NixOS + Home Manager configuration";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -89,49 +89,7 @@
       (impureEvaluation && builtins.pathExists localHomeModule)
       localHomeModule;
 
-    # cachyos-settings-nix targets an older nixpkgs API. Patch the two
-    # option names that moved in 26.05 before importing the generated file.
-    cachyosSettingsModule = let
-      source = builtins.readFile "${inputs.cachyos-settings}/module.nix";
-
-      replacements = [
-        {
-          name = "journald";
-          old = ''services.journald.settings.Journal.SystemMaxUse = upstreamDefault "50M";'';
-          new = ''services.journald.extraConfig = upstreamDefault "SystemMaxUse=50M";'';
-        }
-        {
-          name = "systemd-user-manager";
-
-          old = builtins.concatStringsSep "\n" [
-            "        systemd.user.settings.Manager = lib.mapAttrs (_: upstreamDefault) {"
-            "          DefaultTimeoutStopSec = \"10s\";"
-            "          DefaultLimitNOFILE = \"1024:1048576\";"
-            "        };"
-          ];
-
-          new = ''
-            systemd.user.extraConfig = upstreamDefault "DefaultTimeoutStopSec=10s\nDefaultLimitNOFILE=1024:1048576";
-          '';
-        }
-      ];
-
-      patched =
-        builtins.foldl'
-        (
-          source: {
-            name,
-            old,
-            new,
-          }:
-            assert nixpkgs.lib.assertMsg (nixpkgs.lib.hasInfix old source)
-            "CachyOS compatibility patch: could not find '${name}' in module.nix";
-              builtins.replaceStrings [old] [new] source
-        )
-        source
-        replacements;
-    in
-      builtins.toFile "cachyos-settings-module.nix" patched;
+    cachyosSettingsModule = inputs.cachyos-settings + "/module.nix";
 
     blockyOverlay = final: prev: {
       blocky = prev.blocky.overrideAttrs (old: rec {

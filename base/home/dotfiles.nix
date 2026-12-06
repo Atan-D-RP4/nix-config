@@ -66,7 +66,6 @@
     atexit.register(save_history)
   '';
 
-
   # None standard XDG variables are set here, rather than in the shell.nix file, so that
   # they are available to all shells and GUI apps, including those launched by
   # the window manager. The shell.nix file is only sourced by interactive shells.

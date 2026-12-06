@@ -5,7 +5,7 @@
   userNames,
   ...
 }: {
-  system.stateVersion = "26.05";
+  system.stateVersion = "26.11";
 
   networking.hostName = "nixos-x550jx";
 
@@ -69,7 +69,8 @@
 
   services.fstrim.enable = true;
 
-  # Btrfs swapfile. This workaround is needed by the pinned NixOS 26.05
+  # Btrfs swapfile. This workaround is needed by the pinned NixOS 26.05 (need to
+  # check if 26.11 has the same issue).  The swapfile is created on the host, not in
   # swap submodule revision used in this installation: label is read even
   # when a device path is supplied. Force the real device path so it wins
   # over the derived /dev/disk/by-label path.

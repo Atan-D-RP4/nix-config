@@ -33,7 +33,7 @@
     extraConfig.pipewire."92-low-latency" = {
       "context.properties" = {
         "default.clock.rate" = 48000;
-        "default.clock.allowed-rates" = [ 48000 ];
+        "default.clock.allowed-rates" = [48000];
         "default.clock.quantum" = 256;
         "default.clock.min-quantum" = 64;
         "default.clock.max-quantum" = 1024;
@@ -75,7 +75,7 @@
 
   # OnlyOffice uses the Microsoft core fonts; allow just that unfree package.
   nixpkgs.config.allowUnfreePredicate = pkg:
-    builtins.elem (pkgs.lib.getName pkg) [ "corefonts" ];
+    builtins.elem (pkgs.lib.getName pkg) ["corefonts"];
 
   environment.sessionVariables = {
     NIX_PAGER = "nvim +Man!";

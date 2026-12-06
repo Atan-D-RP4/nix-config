@@ -1,7 +1,4 @@
-{
-  pkgs,
-  ...
-}: {
+{pkgs, ...}: {
   # === Neovim ===
   # The flake applies neovim-nightly-overlay globally, so `programs.neovim`
   # and the system `neovim` package both use the nightly build.
