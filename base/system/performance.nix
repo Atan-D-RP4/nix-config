@@ -30,6 +30,7 @@
     rulesProvider = pkgs.ananicy-rules-cachyos;
   };
 
+  # This bundle provides scx_lavd and scx_rustland; LAVD is selected below.
   services.scx-loader = {
     enable = true;
     schedsPackages = [pkgs.scx.rustscheds];

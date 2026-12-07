@@ -11,8 +11,7 @@
       "input"
       "uinput"
     ];
-    # Don't set the login shell to a Non-POSIX shell, since that tends to break
-    # things.
-    # shell = pkgs.fish;
+    # Leave this unset for NixOS's POSIX Bash default; interactive SSH TTYs
+    # hand off to Fish through the Home Manager shell module.
   };
 }

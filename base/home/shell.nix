@@ -250,6 +250,18 @@ in {
     '';
   };
 
+  # Keep Bash as the POSIX login shell for remote commands, but hand
+  # interactive SSH TTY sessions to the configured Home Manager Fish shell.
+  programs.bash = {
+    enable = true;
+    initExtra = ''
+      if [[ -n "''${SSH_TTY:-}" && -t 0 && -t 1 && -z "''${HM_SSH_FISH_STARTED:-}" ]]; then
+		export HM_SSH_FISH_STARTED=1
+		exec "${pkgs.fish}/bin/fish"
+      fi
+    '';
+  };
+
   # === Fish shell configuration ===
   programs.fish = {
     enable = true;
@@ -348,6 +360,7 @@ in {
     enableFishIntegration = true;
     colors = fzfColors;
 
+    historyWidget.command = "";
     defaultOptions =
       map renderBinding fzfBindings
       ++ [

@@ -5,6 +5,7 @@
   userNames,
   ...
 }: {
+  # Preserve the installed system's compatibility baseline across nixpkgs upgrades.
   system.stateVersion = "26.11";
 
   networking.hostName = "nixos-x550jx";

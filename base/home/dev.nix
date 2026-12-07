@@ -17,6 +17,10 @@
         signingkey = "~/.ssh/id_ed25519.pub";
       };
 
+      # Enable signing
+      gpg.format = "ssh";
+      commit.gpgsign = true;
+
       init.defaultBranch = "master";
 
       # Convert CRLF to LF when commiting changes back. Useful for when you clone
@@ -81,7 +85,8 @@
         # `default` is not a git setting; it is kept only for parity with the
         # CachyOS config.
         default = "current";
-        ff = "only";
+        rebase = true;
+        # ff = "only";
       };
 
       rebase = {
