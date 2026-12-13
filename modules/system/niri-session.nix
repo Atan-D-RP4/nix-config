@@ -2,10 +2,12 @@
   inputs,
   pkgs,
   ...
-}: let
+}:
+let
   lua = pkgs.luajitPackages;
-in {
-  imports = [inputs.dms-greeter.nixosModules.default];
+in
+{
+  imports = [ inputs.dms-greeter.nixosModules.default ];
 
   # Register Niri as a system session so the greeter offers it.
   programs.niri = {
@@ -27,7 +29,7 @@ in {
       "gnome"
       "gtk"
     ];
-    "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
+    "org.freedesktop.impl.portal.FileChooser" = [ "gtk" ];
   };
 
   # The machine-local Niri config uses app2unit and Lua IPC scripts.

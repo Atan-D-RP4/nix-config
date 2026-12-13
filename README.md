@@ -116,7 +116,7 @@ priority (for example `lib.mkForce`).
 | System baseline (`configuration.nix`) | Nix-native: flakes, GC, NetworkManager, SSH, fish, Docker, CLI tools, shared Kanata and uinput |
 | Home Manager baseline (`home.nix`) | Nix-native: generic XDG defaults and editor environment; `base/home/dotfiles.nix` retains custom directories and fonts |
 | Shared desktop (`base/system/desktop.nix`) | Nix-native: portals, audio, graphics, fonts, Bluetooth, power, printing; no Niri session or greeter opt-in |
-| Niri session / DMS greeter (`niri-dms` profile's NixOS module) | Nix-native; installed on `nixos-x550jx` because `atan` selects the profile, then offered to all local users at the greeter |
+| Niri session / DMS greeter (`niri-dms` profile's NixOS module) | Nix-native; installed on `nixos-x550jx` because `atan` selects the profile, then offered to all local users at the greeter. Compositor package is Chaotic Nyx `niri_git`, substituted from `nyx-cache.chaotic.cx` (not nixpkgs' stable `niri`, and not built locally) |
 | DMS shell / service (`niri-dms` profile's Home Manager module) | Nix-native for `atan` only; user unit is bound to `niri.service` and runs only in Niri |
 | DNS (`base/system/dns.nix`) | Nix-native: local Blocky resolver on `127.0.0.1` / `::1` |
 | Performance (`base/system/performance.nix`) | Nix-native: CachyOS settings, `ananicy-cpp`, `scx_rustland` |
@@ -258,6 +258,51 @@ The flake also exposes `homeConfigurations.atan` for build and evaluation
 experiments. Do not activate it with `home-manager switch` on this host: the
 standalone and embedded evaluations are distinct, and the embedded NixOS
 module owns the user's active generation.
+
+### Git hooks and project language checks
+
+`nix develop` installs this repository's pre-commit hook. `nix flake check`
+runs the non-mutating checks; `nix fmt` runs formatting. The broader Nix lint
+and formatter hooks are manual because the existing tree has findings:
+
+```sh
+nix develop -c prek run --hook-stage manual --all-files
+```
+
+Other Nix flakes can reuse this flake's language hook profiles through
+`lib.mkPreCommit`. Add this repository as an input (replace the URL with the
+location you use for this config), then create a check and development shell in
+the project flake:
+
+```nix
+checks = forEachSystem (system: {
+  pre-commit = inputs.atan-nix-config.lib.mkPreCommit {
+    inherit system;
+    src = self;
+    languages = ["rust" "lua" "c"];
+  };
+});
+
+formatter = forEachSystem (system: self.checks.${system}.pre-commit.formatter);
+
+devShells = forEachSystem (system: {
+  default = let
+    hooks = self.checks.${system}.pre-commit;
+  in
+    nixpkgs.legacyPackages.${system}.mkShell {
+      inherit (hooks) shellHook;
+      buildInputs = hooks.enabledPackages;
+    };
+});
+```
+
+The language profiles provide manual-stage `rustfmt`/Clippy, StyLua/LuaCheck,
+and `clang-format` hooks. They are manual to avoid unexpectedly changing or
+compiling project files on every commit. Run them with the same `prek` command
+above. Lua projects should provide a `.luacheckrc` appropriate to their runtime
+(e.g. the `vim` global for Neovim plugins); Clippy may need dependencies already
+available locally. Add `clang-tidy` explicitly per C project when it has a
+usable `compile_commands.json`.
 
 ### Optional impure per-user override
 

@@ -4,7 +4,8 @@
   pkgs,
   userNames,
   ...
-}: {
+}:
+{
   # Preserve the installed system's compatibility baseline across nixpkgs upgrades.
   system.stateVersion = "26.11";
 
@@ -44,28 +45,34 @@
 
   # The xserver setting does not mean we're now using X11. It's jush historical
   # Nix convention.
-  services.xserver.videoDrivers = ["nvidia"];
+  services.xserver.videoDrivers = [ "nvidia" ];
 
   # Btrfs mount options are layered on the generated device/subvolume entries.
   # Compression is set on the root mount; all these subvolumes share one Btrfs FS.
   fileSystems = {
     "/" = {
-      options = ["compress=zstd:5" "noatime"];
+      options = [
+        "compress=zstd:5"
+        "noatime"
+      ];
     };
 
-    "/home".options = ["noatime"];
-    "/home/.snapshots".options = ["noatime"];
-    "/nix".options = ["noatime"];
-    "/swap".options = ["noatime"];
+    "/home".options = [ "noatime" ];
+    "/home/.snapshots".options = [ "noatime" ];
+    "/nix".options = [ "noatime" ];
+    "/swap".options = [ "noatime" ];
 
     # Replace the generated FAT mask options with restrictive permissions.
-    "/boot".options = lib.mkForce ["fmask=0077" "dmask=0077"];
+    "/boot".options = lib.mkForce [
+      "fmask=0077"
+      "dmask=0077"
+    ];
   };
 
   services.btrfs.autoScrub = {
     enable = true;
     interval = "monthly";
-    fileSystems = ["/"];
+    fileSystems = [ "/" ];
   };
 
   services.fstrim.enable = true;
@@ -88,7 +95,7 @@
   # with a new filesystem UUID does not need a hand-edited UUID here.  The
   # swapfile offset is still host-specific (see README).
   boot.resumeDevice = config.fileSystems."/".device;
-  boot.kernelParams = ["resume_offset=533760"];
+  boot.kernelParams = [ "resume_offset=533760" ];
 
   # zswap uses the disk-backed swapfile as its backing swap area.
   # maxPoolPercent is a percentage of RAM, not an 8 GiB pool size.

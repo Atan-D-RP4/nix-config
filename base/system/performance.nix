@@ -4,7 +4,8 @@
   lib,
   pkgs,
   ...
-}: {
+}:
+{
   cachyos.settings = {
     enable = true;
     journal.enable = lib.mkForce false;
@@ -33,7 +34,7 @@
   # This bundle provides scx_lavd and scx_rustland; LAVD is selected below.
   services.scx-loader = {
     enable = true;
-    schedsPackages = [pkgs.scx.rustscheds];
+    schedsPackages = [ pkgs.scx.rustscheds ];
     config = {
       default_sched = "scx_lavd";
       default_mode = "Gaming";

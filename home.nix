@@ -6,9 +6,11 @@
   config,
   lib,
   ...
-}: let
-  importNixFiles = import ./lib/import-nix-files.nix {inherit lib;};
-in {
+}:
+let
+  importNixFiles = import ./lib/import-nix-files.nix { inherit lib; };
+in
+{
   imports = importNixFiles ./base/home;
 
   xdg = {

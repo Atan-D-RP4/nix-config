@@ -3,7 +3,8 @@
   lib,
   pkgs,
   ...
-}: {
+}:
+{
   # === Local DNS resolver (Blocky) ===
 
   # NetworkManager must not overwrite /etc/resolv.conf; Blocky owns DNS.
@@ -44,16 +45,19 @@
       blocking = {
         denylists = {
           # Adblocking
-          ads = ["https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"];
+          ads = [ "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts" ];
           # Adult-site filter
-          adult = ["https://blocklistproject.github.io/Lists/porn.txt"];
+          adult = [ "https://blocklistproject.github.io/Lists/porn.txt" ];
         };
 
         # Which categories apply to which clients. `kids-ipad` only takes
         # effect once a matching entry is added under blocking.clients.
         clientGroupsBlock = {
-          default = ["ads"];
-          kids-ipad = ["ads" "adult"];
+          default = [ "ads" ];
+          kids-ipad = [
+            "ads"
+            "adult"
+          ];
         };
       };
 
@@ -67,7 +71,7 @@
 
   # Blocky needs a working network path before it starts resolving.
   systemd.services.blocky = {
-    wants = ["network-online.target"];
-    after = ["network-online.target"];
+    wants = [ "network-online.target" ];
+    after = [ "network-online.target" ];
   };
 }

@@ -2,7 +2,8 @@
   inputs,
   lib,
   ...
-}: let
+}:
+let
   dmsLayerVariables = {
     DMS_DANKBAR_LAYER = "overlay";
     DMS_POPOUT_LAYER = "overlay";
@@ -10,8 +11,9 @@
     DMS_OSD_LAYER = "overlay";
     DMS_NOTIFICATION_LAYER = "overlay";
   };
-in {
-  imports = [inputs.dms.homeModules.default];
+in
+{
+  imports = [ inputs.dms.homeModules.default ];
 
   programs.dank-material-shell = {
     enable = true;

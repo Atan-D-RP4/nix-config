@@ -3,7 +3,8 @@
   lib,
   pkgs,
   ...
-}: {
+}:
+{
   # === Git: native Home Manager config (stable, not iterated live) ===
   programs.git = {
     enable = true;
@@ -233,7 +234,7 @@
     "${config.xdg.dataHome}/deno/bin"
   ];
 
-  home.activation.createDevDirs = lib.hm.dag.entryAfter ["writeBoundary"] ''
+  home.activation.createDevDirs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     mkdir -p $HOME/.local/share/go
     mkdir -p $HOME/.local/share/go/bin
     mkdir -p $HOME/.local/share/cargo

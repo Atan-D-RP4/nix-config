@@ -45,98 +45,104 @@
     };
   };
 
-  outputs = {
-    self,
-    nixpkgs,
-    home-manager,
-    zen-browser,
-    nix-cachyos-kernel,
-    ...
-  } @ inputs: let
-    hosts = {
-      nixos-x550jx = {
-        system = "x86_64-linux";
-        users = ["atan"];
+  outputs =
+    {
+      self,
+      nixpkgs,
+      home-manager,
+      zen-browser,
+      nix-cachyos-kernel,
+      ...
+    }@inputs:
+    let
+      hosts = {
+        nixos-x550jx = {
+          system = "x86_64-linux";
+          users = [ "atan" ];
+        };
       };
-    };
-    userProfiles = {
-      atan.desktopProfiles = ["niri-dms"];
-    };
-    desktopProfiles = {
-      niri-dms = {
-        systemModules = [./modules/system/niri-session.nix];
-        homeModules = [./modules/home/niri-dms.nix];
+      userProfiles = {
+        atan.desktopProfiles = [ "niri-dms" ];
       };
-    };
-    defaultHost = "nixos-x550jx";
-    defaultUser = builtins.head hosts.${defaultHost}.users;
-    importNixFiles = import ./lib/import-nix-files.nix {lib = nixpkgs.lib;};
-    profilesForUser = username: userProfiles.${username}.desktopProfiles or [];
-    profilesForHost = host:
-      nixpkgs.lib.unique (nixpkgs.lib.concatMap profilesForUser host.users);
+      desktopProfiles = {
+        niri-dms = {
+          systemModules = [ ./modules/system/niri-session.nix ];
+          homeModules = [ ./modules/home/niri-dms.nix ];
+        };
+      };
+      defaultHost = "nixos-x550jx";
+      defaultUser = builtins.head hosts.${defaultHost}.users;
 
-    mkHomeModules = hostName: username: let
-      localHomeModule = "/home/${username}/.config/nix/home.nix";
-      impureEvaluation = builtins.getEnv "HOME" != "";
-    in
-      [./home.nix]
-      ++ importNixFiles ./overrides/users/${username}/home
-      ++ importNixFiles ./overrides/hosts/${hostName}/home
-      ++ nixpkgs.lib.concatMap
-      (profile: desktopProfiles.${profile}.homeModules)
-      (profilesForUser username)
-      ++ nixpkgs.lib.optional
-      (impureEvaluation && builtins.pathExists localHomeModule)
-      localHomeModule;
+      systems = nixpkgs.lib.unique (map (host: host.system) (builtins.attrValues hosts));
+      forEachSystem = nixpkgs.lib.genAttrs systems;
+      importNixFiles = import ./lib/import-nix-files.nix { lib = nixpkgs.lib; };
+      profilesForUser = username: userProfiles.${username}.desktopProfiles or [ ];
+      profilesForHost = host: nixpkgs.lib.unique (nixpkgs.lib.concatMap profilesForUser host.users);
 
-    cachyosSettingsModule = inputs.cachyos-settings + "/module.nix";
+      mkHomeModules =
+        hostName: username:
+        let
+          localHomeModule = "/home/${username}/.config/nix/home.nix";
+          impureEvaluation = builtins.getEnv "HOME" != "";
+        in
+        [ ./home.nix ]
+        ++ importNixFiles ./overrides/users/${username}/home
+        ++ importNixFiles ./overrides/hosts/${hostName}/home
+        ++ nixpkgs.lib.concatMap (profile: desktopProfiles.${profile}.homeModules) (
+          profilesForUser username
+        )
+        ++ nixpkgs.lib.optional (impureEvaluation && builtins.pathExists localHomeModule) localHomeModule;
 
-    blockyOverlay = final: prev: {
-      blocky = prev.blocky.overrideAttrs (old: rec {
-        version = "0.36.0";
-        src = inputs.blocky-latest;
-        vendorHash = "sha256-YGQYm/JbitlfvEAZ+akfV0l19swMSMycg6PYrWhIskk=";
+      cachyosSettingsModule = inputs.cachyos-settings + "/module.nix";
 
-        ldflags = [
-          "-s"
-          "-w"
-          "-X github.com/0xERR0R/blocky/util.Version=${version}"
-        ];
-      });
-    };
+      blockyOverlay = final: prev: {
+        blocky = prev.blocky.overrideAttrs (old: rec {
+          version = "0.36.0";
+          src = inputs.blocky-latest;
+          vendorHash = "sha256-YGQYm/JbitlfvEAZ+akfV0l19swMSMycg6PYrWhIskk=";
 
-    # Standalone Home Manager output for build/evaluation experiments.
-    # On this NixOS host, the embedded module below owns activation; do not
-    # run `home-manager switch` against this output on the same account.
-    mkHome = hostName: username:
-      home-manager.lib.homeManagerConfiguration {
-        pkgs = self.nixosConfigurations.${hostName}.pkgs;
-        extraSpecialArgs = {inherit inputs username;};
-        modules =
-          [zen-browser.homeModules.beta]
+          ldflags = [
+            "-s"
+            "-w"
+            "-X github.com/0xERR0R/blocky/util.Version=${version}"
+          ];
+        });
+      };
+
+      # Standalone Home Manager output for build/evaluation experiments.
+      # On this NixOS host, the embedded module below owns activation; do not
+      # run `home-manager switch` against this output on the same account.
+      mkHome =
+        hostName: username:
+        home-manager.lib.homeManagerConfiguration {
+          pkgs = self.nixosConfigurations.${hostName}.pkgs;
+          extraSpecialArgs = { inherit inputs username; };
+          modules = [
+            zen-browser.homeModules.beta
+          ]
           ++ mkHomeModules hostName username
           ++ [
             # NixOS customises glibc-locales through i18n.glibcLocales. Keep the
             # build-only standalone evaluation aligned with that locale config.
             {
-              i18n.glibcLocales =
-                self.nixosConfigurations.${hostName}.config.i18n.glibcLocales;
+              i18n.glibcLocales = self.nixosConfigurations.${hostName}.config.i18n.glibcLocales;
             }
           ];
-      };
-
-    # NixOS with Home Manager as a module.
-    mkHost = hostName: let
-      host = hosts.${hostName};
-    in
-      nixpkgs.lib.nixosSystem {
-        inherit (host) system;
-        specialArgs = {
-          inherit inputs;
-          userNames = host.users;
         };
-        modules =
-          [
+
+      # NixOS with Home Manager as a module.
+      mkHost =
+        hostName:
+        let
+          host = hosts.${hostName};
+        in
+        nixpkgs.lib.nixosSystem {
+          inherit (host) system;
+          specialArgs = {
+            inherit inputs;
+            userNames = host.users;
+          };
+          modules = [
             # Package overlays must be applied through the NixOS module system.
             {
               nixpkgs.overlays = [
@@ -152,12 +158,8 @@
             ./hosts/${hostName}/hardware-configuration.nix
           ]
           ++ importNixFiles ./overrides/hosts/${hostName}/system
-          ++ nixpkgs.lib.concatMap
-          (username: importNixFiles ./overrides/users/${username}/system)
-          host.users
-          ++ nixpkgs.lib.concatMap
-          (profile: desktopProfiles.${profile}.systemModules)
-          (profilesForHost host)
+          ++ nixpkgs.lib.concatMap (username: importNixFiles ./overrides/users/${username}/system) host.users
+          ++ nixpkgs.lib.concatMap (profile: desktopProfiles.${profile}.systemModules) (profilesForHost host)
           ++ [
             home-manager.nixosModules.home-manager
             cachyosSettingsModule
@@ -170,8 +172,8 @@
                 # module is the sole activation owner on this host.
                 useUserPackages = true;
 
-                extraSpecialArgs = {inherit inputs;};
-                sharedModules = [zen-browser.homeModules.beta];
+                extraSpecialArgs = { inherit inputs; };
+                sharedModules = [ zen-browser.homeModules.beta ];
                 users = nixpkgs.lib.genAttrs host.users (username: {
                   imports = mkHomeModules hostName username;
                   _module.args.username = username;
@@ -179,10 +181,10 @@
               };
             }
           ];
-      };
+        };
   in {
     homeConfigurations.${defaultUser} = mkHome defaultHost defaultUser;
 
-    nixosConfigurations = nixpkgs.lib.mapAttrs (hostName: _: mkHost hostName) hosts;
+      nixosConfigurations = nixpkgs.lib.mapAttrs (hostName: _: mkHost hostName) hosts;
   };
 }

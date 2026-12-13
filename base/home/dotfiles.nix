@@ -2,7 +2,8 @@
   config,
   lib,
   ...
-}: {
+}:
+{
   # === Core XDG files ===
   # Everything here is generated natively by Home Manager. No repo paths are
   # referenced, so the nix/ tree stays self-contained.
@@ -80,7 +81,7 @@
     LEDGER_FILE = "${config.home.homeDirectory}/Documents/ledger/main.journal";
   };
 
-  home.activation.createXdgDirs = lib.hm.dag.entryAfter ["writeBoundary"] ''
+  home.activation.createXdgDirs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     mkdir -p $HOME/.cache
     mkdir -p $HOME/.config
     mkdir -p $HOME/.config/npm
@@ -104,9 +105,15 @@
         "JetBrainsMono Nerd Font Mono"
         "Noto Sans Mono"
       ];
-      sansSerif = ["Noto Sans" "Liberation Sans"];
-      serif = ["Noto Serif" "Liberation Serif"];
-      emoji = ["Noto Color Emoji"];
+      sansSerif = [
+        "Noto Sans"
+        "Liberation Sans"
+      ];
+      serif = [
+        "Noto Serif"
+        "Liberation Serif"
+      ];
+      emoji = [ "Noto Color Emoji" ];
     };
   };
 }

@@ -2,10 +2,8 @@
   lib,
   pkgs,
   ...
-}: {
-  # Kitty is declared natively: Home Manager owns kitty.conf, so there is no
-  # overlap with the readline/inputrc ownership in shell.nix.
-
+}:
+{
   programs.kitty = {
     enable = true;
 

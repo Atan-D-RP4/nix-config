@@ -243,11 +243,11 @@
 
 (t! abbrev "chaitanyarp4@gmail.com" (c m a i l) (macro c h a i t a n y a r p kp4 S-2 g m a i l . c o m))
 (t! abbrev "dubakulasaivenkatachaitanya.22.cse@anits.edu.in" (d m a i l) (macro
-	d u b a k u l a s a i v e n k a t a c h a i t a n y a . kp2 kp2 . c s e S-2 a n i t s . e d u . i n
+    d u b a k u l a s a i v e n k a t a c h a i t a n y a . kp2 kp2 . c s e S-2 a n i t s . e d u . i n
 ))
 (t! abbrev "9502543064" (p h o n e) (macro kp9 kp5 kp0 kp2 kp5 kp4 kp3 kp0 kp6 kp4))
 (t! abbrev "Dubakula Sai Venkata Chaitanya" (n a m e) (macro
-	S-d u b a k u l a spc S-s a i spc S-v e n k a t a spc S-c h a i t a n y a
+    S-d u b a k u l a spc S-s a i spc S-v e n k a t a spc S-c h a i t a n y a
 ))
 
 ;; ============================================================================

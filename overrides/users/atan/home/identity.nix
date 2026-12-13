@@ -2,7 +2,7 @@
 #
 # Auto-imported for this user on any registered host.
 # `username` comes from the Home Manager module args.
-{username, ...}: {
+{ username, ... }: {
   home = {
     inherit username;
     homeDirectory = "/home/${username}";

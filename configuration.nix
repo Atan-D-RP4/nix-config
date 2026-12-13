@@ -6,9 +6,11 @@
   pkgs,
   lib,
   ...
-}: let
-  importNixFiles = import ./lib/import-nix-files.nix {inherit lib;};
-in {
+}:
+let
+  importNixFiles = import ./lib/import-nix-files.nix { inherit lib; };
+in
+{
   imports = importNixFiles ./base/system;
 
   nix = {
@@ -17,10 +19,13 @@ in {
     # repo. The file is expected to contain a single line with the token.
     extraOptions = "!include /etc/nix/github-token.conf";
     settings = {
-      experimental-features = ["nix-command" "flakes"];
+      experimental-features = [
+        "nix-command"
+        "flakes"
+      ];
       auto-optimise-store = true;
       substituters = [
-        "https://cache.lantian.pub/lantian"
+        # Nix Binary cache.
         "https://cache.nixos.org/"
       ];
 
@@ -43,10 +48,10 @@ in {
   # SSH is used for remote deployment (nixos-rebuild --target-host/--build-host).
   services.openssh.enable = true;
 
+  services.tailscale.enable = true;
+
   programs.fish.enable = true;
   programs.starship.enable = true;
-
-  virtualisation.docker.enable = true;
 
   environment.systemPackages = with pkgs; [
     wget

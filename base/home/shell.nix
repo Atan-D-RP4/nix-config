@@ -3,7 +3,8 @@
   lib,
   pkgs,
   ...
-}: let
+}:
+let
   # A list, rather than an attribute set, preserves the two intentional
   # bindings for alt-j and alt-k (input history vs. accepting a selection).
   fzfBindings = [
@@ -151,9 +152,9 @@
     spinner = "#ff87d7";
   };
 
-  renderBinding = binding:
-    "--bind " + lib.escapeShellArg (binding.key + ":" + binding.action);
-in {
+  renderBinding = binding: "--bind " + lib.escapeShellArg (binding.key + ":" + binding.action);
+in
+{
   # === Readline: declared natively so Home Manager owns ~/.inputrc ===
   programs.readline = {
     enable = true;
@@ -256,8 +257,8 @@ in {
     enable = true;
     initExtra = ''
       if [[ -n "''${SSH_TTY:-}" && -t 0 && -t 1 && -z "''${HM_SSH_FISH_STARTED:-}" ]]; then
-		export HM_SSH_FISH_STARTED=1
-		exec "${pkgs.fish}/bin/fish"
+	export HM_SSH_FISH_STARTED=1
+	exec "${pkgs.fish}/bin/fish"
       fi
     '';
   };
@@ -341,6 +342,10 @@ in {
         fastfetch
       end
 
+      if type -q kitty;
+        alias ssh="kitten ssh"
+      end
+
       if type -q nvim
         bind -M insert ctrl-e 'nvim' repaint
         bind -M default ctrl-e 'nvim' repaint
@@ -361,17 +366,15 @@ in {
     colors = fzfColors;
 
     historyWidget.command = "";
-    defaultOptions =
-      map renderBinding fzfBindings
-      ++ [
-        ("--history " + lib.escapeShellArg "${config.xdg.stateHome}/fzf/history/default")
-        "--history-size 1000000"
-        "--color dark"
-        "--no-separator"
-        "--preview-label-pos=3"
-        "--preview-window=right,50%"
-        "--cycle"
-      ];
+    defaultOptions = map renderBinding fzfBindings ++ [
+      ("--history " + lib.escapeShellArg "${config.xdg.stateHome}/fzf/history/default")
+      "--history-size 1000000"
+      "--color dark"
+      "--no-separator"
+      "--preview-label-pos=3"
+      "--preview-window=right,50%"
+      "--cycle"
+    ];
   };
 
   programs.direnv = {
@@ -389,6 +392,12 @@ in {
       sync_frequency = "5m";
       update_check = false;
       search_mode = "fuzzy";
+      daemon = {
+        enabled = true;
+        autostart = true;
+      };
+      ai.enabled = true;
+      threads.capture = true;
       filter_mode_shell_up_key_binding = "directory";
       style = "compact";
       inline_height = 20;
@@ -410,7 +419,8 @@ in {
 
     BROWSER = "zen-beta";
     OPENER = "xdg-open";
-    ESHELL = "${pkgs.bash}/bin/bash";
+    SHELL = "${pkgs.fish}/bin/fish";
+    ESHELL = "${pkgs.fish}/bin/fish";
     SH_BANNER = "0";
 
     PYTHONIOENCODING = "utf-8";
@@ -439,5 +449,5 @@ in {
     PARALLEL_HOME = "${config.xdg.dataHome}/parallel";
   };
 
-  home.sessionPath = ["$HOME/.local/bin"];
+  home.sessionPath = [ "$HOME/.local/bin" ];
 }
