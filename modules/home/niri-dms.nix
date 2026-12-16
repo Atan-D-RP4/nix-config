@@ -1,6 +1,4 @@
 {
-  inputs,
-  lib,
   ...
 }:
 let
@@ -13,21 +11,9 @@ let
   };
 in
 {
-  imports = [ inputs.dms.homeModules.default ];
-
-  programs.dank-material-shell = {
-    enable = true;
-    systemd = {
-      enable = true;
-      target = "niri.service";
-    };
-  };
-
-  # Share layer choices with shells, transient app2unit units, and the DMS unit.
+  # Dux Shell itself is a NixOS module (programs.dux-shell in
+  # modules/system/niri-session.nix). Keep only the per-user layer choices
+  # here so shells, transient app2unit units and the DMS unit agree.
   home.sessionVariables = dmsLayerVariables;
   systemd.user.sessionVariables = dmsLayerVariables;
-  systemd.user.services.dms = {
-    Unit.ConditionEnvironment = "NIRI_SOCKET";
-    Service.Environment = lib.mapAttrsToList (name: value: "${name}=${value}") dmsLayerVariables;
-  };
 }

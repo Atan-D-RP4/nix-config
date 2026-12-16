@@ -5,6 +5,7 @@
 {
   pkgs,
   lib,
+  neovim_nightly,
   ...
 }:
 let
@@ -27,19 +28,33 @@ in
       substituters = [
         # Nix Binary cache.
         "https://cache.nixos.org/"
+        # Chaotic Nyx binary cache.
+        "https://nyx-cache.chaotic.cx/"
+        # nix-community cachix, for neovim-nightly-overlay.
+        "https://nix-community.cachix.org"
+        # Lantians binary cache for CachyOS Kernels.
+        "https://cache.lantian.pub/lantian"
+        # git-hooks.nix cache, for the pre-commit hooks (git-hooks-nix input).
+        "https://pre-commit-hooks.cachix.org"
       ];
 
       trusted-public-keys = [
+        "nyx-cache.chaotic.cx:dJxTrgMC3V3cFfyIiBQDQorG6k1LsqurH/srpMSq7qk="
+        "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
         "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
+        "pre-commit-hooks.cachix.org-1:Pkk3Panw5AW24TOv6kz3PvLhlH8puAsJTBbOPmBo7Rc="
       ];
     };
 
     gc = {
       automatic = true;
       dates = "weekly";
-      options = "--delete-older-than 30d";
+      options = "--delete-older-than 14d";
     };
   };
+
+  # Bound journal growth (was ~600M and climbing).
+  services.journald.settings.Journal.SystemMaxUse = "256M";
 
   boot.kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest;
 
@@ -63,7 +78,7 @@ in
     p7zip
 
     ripgrep
-    neovim
+    neovim_nightly
     fd
     btop
     lsof

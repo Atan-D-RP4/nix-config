@@ -215,16 +215,32 @@
     GOPATH = "${config.xdg.dataHome}/go";
     GOBIN = "${config.xdg.dataHome}/go/bin";
     GOMODCACHE = "${config.xdg.dataHome}/go/pkg/mod";
+    GOCACHE = "${config.xdg.cacheHome}/go-build";
+    GOENV = "${config.xdg.configHome}/go/env";
+
     CARGO_HOME = "${config.xdg.dataHome}/cargo";
     RUSTUP_HOME = "${config.xdg.dataHome}/rustup";
+
     DENO_DIR = "${config.xdg.cacheHome}/deno";
     DENO_INSTALL_ROOT = "${config.xdg.dataHome}/deno";
+
     MISE_DATA_DIR = "${config.xdg.dataHome}/mise";
     GRADLE_USER_HOME = "${config.xdg.dataHome}/gradle";
+
     NODE_REPL_HISTORY = "${config.xdg.stateHome}/node_repl_history";
     NPM_CONFIG_USERCONFIG = "${config.xdg.configHome}/npm/npmrc";
+    NPM_CONFIG_CACHE = "${config.xdg.cacheHome}/npm";
+    NPM_CONFIG_LOGS_DIR = "${config.xdg.stateHome}/npm/logs";
+    NPM_CONFIG_LOGS_MAX = 0;
+    NPM_CONFIG_PREFIX = "${config.xdg.dataHome}/npm";
+
     STACK_XDG = "1";
     PYTHONSTARTUP = "$HOME/.pythonstartup";
+    PYTHONPYCACHEPREFIX = "${config.xdg.cacheHome}/python/pycache";
+    UV_CACHE_DIR = "${config.xdg.cacheHome}/uv";
+    UV_PYTHON_INSTALL_DIR = "${config.xdg.dataHome}/uv/python";
+    UV_TOOL_DIR = "${config.xdg.dataHome}/uv/tools";
+    UV_TOOL_BIN_DIR = "${config.xdg.dataHome}/uv/bin";
   };
 
   # Keep language toolchain shims ahead of ~/.local/bin, as in the former
@@ -233,19 +249,4 @@
     "${config.xdg.dataHome}/cargo/bin"
     "${config.xdg.dataHome}/deno/bin"
   ];
-
-  home.activation.createDevDirs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    mkdir -p $HOME/.local/share/go
-    mkdir -p $HOME/.local/share/go/bin
-    mkdir -p $HOME/.local/share/cargo
-    mkdir -p $HOME/.local/share/cargo/bin
-    mkdir -p $HOME/.local/share/rustup
-    mkdir -p $HOME/.local/share/deno
-    mkdir -p $HOME/.cache/deno
-    mkdir -p $HOME/.local/share/mise
-    mkdir -p $HOME/.local/share/gradle
-    mkdir -p $HOME/.local/share/parallel
-    mkdir -p $HOME/.local/state
-    mkdir -p $HOME/.config/npm
-  '';
 }

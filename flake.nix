@@ -3,6 +3,26 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+    nyxpkgs = {
+      url = "github:chaotic-cx/nyx";
+      inputs.home-manager.follows = "home-manager";
+    };
+    # Nyx's nixpkgs is not followed or pinned here: `nyxUnstablePkgsFor`
+    # below derives it from the nixpkgs node in this input's own
+    # flake.lock, so Nyx and its nixpkgs move together on update.
+    nyxpkgs-unstable = {
+      url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
+      inputs.home-manager.follows = "home-manager";
+    };
+
+    nur = {
+      url = "github:nix-community/NUR";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+      };
+    };
 
     home-manager = {
       url = "github:nix-community/home-manager/release-26.11";
@@ -15,15 +35,20 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-    # The DMS package and user service are configured by opted-in Home Manager users.
-    dms = {
-      url = "github:AvengeMedia/DankMaterialShell/stable";
+    git-hooks-nix = {
+      url = "github:cachix/git-hooks.nix";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+      };
+    };
+
+    nix-index = {
+      url = "github:nix-community/nix-index";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Opted-in Niri hosts import the upstream dms-greeter flake module.
-    dms-greeter = {
-      url = "github:AvengeMedia/dank-greeter";
+    nix-index-unstable = {
+      url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -37,12 +62,6 @@
     };
 
     neovim-nightly-overlay.url = "github:nix-community/neovim-nightly-overlay";
-
-    # Latest stable Blocky release (nixpkgs' blocky is older).
-    blocky-latest = {
-      url = "github:0xERR0R/blocky/v0.36.0";
-      flake = false;
-    };
   };
 
   outputs =
@@ -73,11 +92,56 @@
       defaultHost = "nixos-x550jx";
       defaultUser = builtins.head hosts.${defaultHost}.users;
 
+      # Nyx package set on the nixpkgs revision recorded in Nyx's own
+      # flake.lock — the revision its CI builds `niri_git` against, so the
+      # derivation substitutes from nyx-cache.chaotic.cx. Reading the lock
+      # directly (instead of a separate pin input) makes the pairing
+      # atomic: updating `nyxpkgs-unstable` always brings its nixpkgs.
+      nyxUnstablePkgsFor =
+        system:
+        let
+          nyxLock = builtins.fromJSON (builtins.readFile (inputs.nyxpkgs-unstable.outPath + "/flake.lock"));
+          src = builtins.fetchTree nyxLock.nodes.nixpkgs.locked;
+        in
+        import src {
+          inherit system;
+          overlays = [ inputs.nyxpkgs-unstable.overlays.default ];
+        };
+
       systems = nixpkgs.lib.unique (map (host: host.system) (builtins.attrValues hosts));
       forEachSystem = nixpkgs.lib.genAttrs systems;
       importNixFiles = import ./lib/import-nix-files.nix { lib = nixpkgs.lib; };
       profilesForUser = username: userProfiles.${username}.desktopProfiles or [ ];
       profilesForHost = host: nixpkgs.lib.unique (nixpkgs.lib.concatMap profilesForUser host.users);
+
+      # Other repositories declared above, exposed to modules the same way
+      # nixpkgs is as `pkgs`, e.g. `nyx_pkgs_unstable.niri_git`. Cached repos
+      # keep their own pinned nixpkgs so derivations match their binary caches
+      # (see the substituters/trusted-public-keys in configuration.nix); NUR
+      # publishes no cache, so nur_pkgs rides the root nixpkgs.
+      repoPkgsFor =
+        system:
+        let
+          inherit (inputs)
+            nixpkgs-unstable
+            nyxpkgs
+            nyxpkgs-unstable
+            nur
+            neovim-nightly-overlay
+            ;
+        in
+        {
+          pkgs_unstable = nixpkgs-unstable.legacyPackages.${system};
+          nyx_pkgs = nyxpkgs.legacyPackages.${system};
+          nyx_pkgs_unstable = nyxUnstablePkgsFor system;
+          nur_pkgs = nixpkgs.legacyPackages.${system}.extend nur.overlays.default;
+          # Upstream's own guidance when the overlay's expected package set
+          # differs (26.11 ships libghostty-vt 0.1.0; nightly needs 1.0.2):
+          # use the flake's package output instead of overlaying it. This is
+          # the CI-built unwrapped nightly (nix-community.cachix.org), used
+          # directly by system packages and wrapped by programs.neovim.
+          neovim_nightly = neovim-nightly-overlay.packages.${system}.default;
+        };
 
       mkHomeModules =
         hostName: username:
@@ -95,20 +159,6 @@
 
       cachyosSettingsModule = inputs.cachyos-settings + "/module.nix";
 
-      blockyOverlay = final: prev: {
-        blocky = prev.blocky.overrideAttrs (old: rec {
-          version = "0.36.0";
-          src = inputs.blocky-latest;
-          vendorHash = "sha256-YGQYm/JbitlfvEAZ+akfV0l19swMSMycg6PYrWhIskk=";
-
-          ldflags = [
-            "-s"
-            "-w"
-            "-X github.com/0xERR0R/blocky/util.Version=${version}"
-          ];
-        });
-      };
-
       # Standalone Home Manager output for build/evaluation experiments.
       # On this NixOS host, the embedded module below owns activation; do not
       # run `home-manager switch` against this output on the same account.
@@ -116,7 +166,10 @@
         hostName: username:
         home-manager.lib.homeManagerConfiguration {
           pkgs = self.nixosConfigurations.${hostName}.pkgs;
-          extraSpecialArgs = { inherit inputs username; };
+          extraSpecialArgs = {
+            inherit inputs username;
+          }
+          // repoPkgsFor hosts.${hostName}.system;
           modules = [
             zen-browser.homeModules.beta
           ]
@@ -141,16 +194,14 @@
           specialArgs = {
             inherit inputs;
             userNames = host.users;
-          };
+          }
+
+          // repoPkgsFor host.system;
           modules = [
             # Package overlays must be applied through the NixOS module system.
             {
               nixpkgs.overlays = [
-                blockyOverlay
                 nix-cachyos-kernel.overlays.pinned
-                # Make `pkgs.neovim`/`pkgs.neovim-unwrapped` the nightly build
-                # everywhere, including Home Manager via `useGlobalPkgs`.
-                inputs.neovim-nightly-overlay.overlays.default
               ];
             }
 
@@ -172,7 +223,10 @@
                 # module is the sole activation owner on this host.
                 useUserPackages = true;
 
-                extraSpecialArgs = { inherit inputs; };
+                extraSpecialArgs = {
+                  inherit inputs;
+                }
+                // repoPkgsFor host.system;
                 sharedModules = [ zen-browser.homeModules.beta ];
                 users = nixpkgs.lib.genAttrs host.users (username: {
                   imports = mkHomeModules hostName username;
@@ -182,9 +236,102 @@
             }
           ];
         };
-  in {
-    homeConfigurations.${defaultUser} = mkHome defaultHost defaultUser;
+
+      baseHooks = {
+        check-merge-conflicts.enable = true;
+        detect-private-keys.enable = true;
+        # Existing files have findings; keep these audits opt-in until the
+        # current baseline is cleaned up.
+        deadnix = {
+          enable = true;
+          stages = [ "manual" ];
+        };
+        # `nix fmt` runs this formatter; commits and flake checks stay
+        # non-mutating.
+        nixfmt = {
+          enable = true;
+          stages = [ "manual" ];
+        };
+        statix = {
+          enable = true;
+          stages = [ "manual" ];
+        };
+      };
+      languageHooks = {
+        rust = {
+          rustfmt = {
+            enable = true;
+            stages = [ "manual" ];
+            settings.check = true;
+          };
+          clippy = {
+            enable = true;
+            stages = [ "manual" ];
+          };
+        };
+        lua = {
+          stylua = {
+            enable = true;
+            stages = [ "manual" ];
+          };
+          luacheck = {
+            enable = true;
+            stages = [ "manual" ];
+          };
+        };
+        c = {
+          clang-format = {
+            enable = true;
+            stages = [ "manual" ];
+          };
+        };
+      };
+
+      mkPreCommit =
+        {
+          system,
+          src,
+          languages ? [ ],
+          hooks ? { },
+        }:
+        let
+          selectedHooks = nixpkgs.lib.foldl' (acc: language: acc // languageHooks.${language}) { } languages;
+        in
+        inputs.git-hooks-nix.lib.${system}.run {
+          inherit src;
+          hooks = baseHooks // selectedHooks // hooks;
+        };
+
+      preCommitCheck =
+        system:
+        mkPreCommit {
+          inherit system;
+          src = self;
+        };
+    in
+    {
+      homeConfigurations.${defaultUser} = mkHome defaultHost defaultUser;
 
       nixosConfigurations = nixpkgs.lib.mapAttrs (hostName: _: mkHost hostName) hosts;
-  };
+
+      # Other flakes can opt into language hooks with lib.mkPreCommit.
+      lib.mkPreCommit = mkPreCommit;
+
+      checks = forEachSystem (system: {
+        pre-commit = preCommitCheck system;
+      });
+
+      formatter = forEachSystem (system: self.checks.${system}.pre-commit.formatter);
+
+      devShells = forEachSystem (system: {
+        default =
+          let
+            hooks = self.checks.${system}.pre-commit;
+          in
+          nixpkgs.legacyPackages.${system}.mkShell {
+            inherit (hooks) shellHook;
+            buildInputs = hooks.enabledPackages;
+          };
+      });
+    };
 }

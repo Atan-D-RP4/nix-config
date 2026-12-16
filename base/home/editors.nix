@@ -1,10 +1,11 @@
-{ pkgs, ... }: {
+{ pkgs, neovim_nightly, ... }: {
   # === Neovim ===
-  # The flake applies neovim-nightly-overlay globally, so `programs.neovim`
-  # and the system `neovim` package both use the nightly build.
+  # `neovim_nightly` (see repoPkgsFor in flake.nix) pairs upstream's CI-built
+  # unwrapped nightly with nixpkgs' wrapper.
   # Dotfiles owns init.vim and links the custom init.lua from its Neovim submodule.
   programs.neovim = {
     enable = true;
+    package = neovim_nightly;
     # viAlias = true;
     # vimAlias = true;
     defaultEditor = true;

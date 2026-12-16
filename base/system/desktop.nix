@@ -1,4 +1,4 @@
-{ pkgs, ... }: {
+{ pkgs, neovim_nightly, ... }: {
   # === Desktop baseline (Wayland) ===
 
   # Trackpad support
@@ -66,15 +66,11 @@
     maple-mono.CN
     nerd-fonts.jetbrains-mono
     nerd-fonts.symbols-only
-    corefonts
   ];
 
   programs.thunar.enable = true;
   services.tumbler.enable = true;
   services.gvfs.enable = true;
-
-  # OnlyOffice uses the Microsoft core fonts; allow just that unfree package.
-  nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (pkgs.lib.getName pkg) [ "corefonts" ];
 
   environment.sessionVariables = {
     NIX_PAGER = "nvim +Man!";
@@ -84,7 +80,7 @@
   };
 
   environment.systemPackages = with pkgs; [
-    neovim
+    neovim_nightly
     zellij
     udiskie
     easyeffects
