@@ -72,6 +72,7 @@ in
     wget
     curl
     git
+    dig
 
     unzip
     zip
