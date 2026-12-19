@@ -1,6 +1,6 @@
 {
   pkgs,
-  nyx_pkgs_unstable,
+  nyxpkgs-unstable,
   ...
 }:
 let
@@ -19,11 +19,11 @@ in
     enable = true;
     useNautilus = false;
     # Chaotic Nyx's rolling niri_git instead of nixpkgs' stable niri, taken
-    # from the `nyx_pkgs_unstable` package set (see repoPkgsFor in flake.nix).
+    # from the `nyxpkgs-unstable` package set (see repoPkgsFor in flake.nix).
     # That set is built on the nixpkgs-unstable revision Nyx's CI built
     # against, so the derivation matches nyx-cache.chaotic.cx (configured in
     # configuration.nix) and is substituted rather than built locally.
-    package = nyx_pkgs_unstable.niri_git;
+    package = nyxpkgs-unstable.niri_git;
   };
 
   # NixOS 26.11 ships the upstream Dux modules. The native greeter module

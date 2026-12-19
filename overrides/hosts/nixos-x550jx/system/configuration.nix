@@ -23,24 +23,20 @@
     # Do not also set useXkbConfig = true with an explicit keyMap.
   };
 
-  # UEFI + GRUB. Secure Boot is intentionally not configured.
-  boot.loader = {
-    systemd-boot.enable = false;
+  boot = {
+    # Custom Secure boot configuration.
+    custom.secureboot.enable = false;
 
-    efi = {
-      canTouchEfiVariables = true;
-      efiSysMountPoint = "/boot";
+    # UEFI + Systemd-boot (disabled by the Secure Boot module when enabled).
+    loader = {
+      systemd-boot.enable = true;
+
+      efi = {
+        canTouchEfiVariables = true;
+        efiSysMountPoint = "/boot";
+      };
+      timeout = 1;
     };
-
-    grub = {
-      enable = true;
-      efiSupport = true;
-      device = "nodev";
-      copyKernels = true;
-      configurationLimit = 10;
-    };
-
-    timeout = 5;
   };
 
   # The xserver setting does not mean we're now using X11. It's jush historical

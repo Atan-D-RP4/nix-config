@@ -17,11 +17,9 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-    nur = {
+    nurpkgs = {
       url = "github:nix-community/NUR";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-      };
+      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     home-manager = {
@@ -61,6 +59,11 @@
       url = "github:xddxdd/nix-cachyos-kernel/release";
     };
 
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     neovim-nightly-overlay.url = "github:nix-community/neovim-nightly-overlay";
   };
 
@@ -71,6 +74,7 @@
       home-manager,
       zen-browser,
       nix-cachyos-kernel,
+      lanzaboote,
       ...
     }@inputs:
     let
@@ -114,11 +118,11 @@
       profilesForUser = username: userProfiles.${username}.desktopProfiles or [ ];
       profilesForHost = host: nixpkgs.lib.unique (nixpkgs.lib.concatMap profilesForUser host.users);
 
-      # Other repositories declared above, exposed to modules the same way
-      # nixpkgs is as `pkgs`, e.g. `nyx_pkgs_unstable.niri_git`. Cached repos
-      # keep their own pinned nixpkgs so derivations match their binary caches
-      # (see the substituters/trusted-public-keys in configuration.nix); NUR
-      # publishes no cache, so nur_pkgs rides the root nixpkgs.
+      # Package sets from the other repositories, exposed as module arguments
+      # alongside `pkgs` (e.g. `nyxpkgs.niri`). Cached repos keep their own
+      # pinned nixpkgs so derivations match their binary caches (see the
+      # substituters/trusted-public-keys in configuration.nix); NUR publishes
+      # no cache, so `nurpkgs` rides the root nixpkgs.
       repoPkgsFor =
         system:
         let
@@ -126,15 +130,15 @@
             nixpkgs-unstable
             nyxpkgs
             nyxpkgs-unstable
-            nur
+            nurpkgs
             neovim-nightly-overlay
             ;
         in
         {
-          pkgs_unstable = nixpkgs-unstable.legacyPackages.${system};
-          nyx_pkgs = nyxpkgs.legacyPackages.${system};
-          nyx_pkgs_unstable = nyxUnstablePkgsFor system;
-          nur_pkgs = nixpkgs.legacyPackages.${system}.extend nur.overlays.default;
+          pkgs-unstable = nixpkgs-unstable.legacyPackages.${system};
+          nyxpkgs = nyxpkgs.legacyPackages.${system};
+          nyxpkgs-unstable = nyxUnstablePkgsFor system;
+          nurpkgs = nixpkgs.legacyPackages.${system}.extend nurpkgs.overlays.default;
           # Upstream's own guidance when the overlay's expected package set
           # differs (26.11 ships libghostty-vt 0.1.0; nightly needs 1.0.2):
           # use the flake's package output instead of overlaying it. This is
@@ -203,6 +207,14 @@
               nixpkgs.overlays = [
                 nix-cachyos-kernel.overlays.pinned
               ];
+
+              # Make the flake inputs available as global `nix run` aliases.
+              nix.registry = {
+                nixpkgs-unstable.flake = inputs.nixpkgs-unstable;
+                nyxpkgs.flake = inputs.nyxpkgs;
+                nyxpkgs-unstable.flake = inputs.nyxpkgs-unstable;
+                nurpkgs.flake = inputs.nurpkgs;
+              };
             }
 
             ./configuration.nix
@@ -212,6 +224,7 @@
           ++ nixpkgs.lib.concatMap (username: importNixFiles ./overrides/users/${username}/system) host.users
           ++ nixpkgs.lib.concatMap (profile: desktopProfiles.${profile}.systemModules) (profilesForHost host)
           ++ [
+            lanzaboote.nixosModules.lanzaboote
             home-manager.nixosModules.home-manager
             cachyosSettingsModule
 
