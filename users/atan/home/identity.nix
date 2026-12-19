@@ -12,5 +12,5 @@
   };
 
   # Apply further user-specific overrides here or in files beside this one, e.g.
-  # overrides/users/atan/home/new_override.nix, which will be auto-imported by flake.nix.
+  # users/atan/home/new_module.nix, which will be auto-imported by flake.nix.
 }

@@ -154,8 +154,9 @@
           impureEvaluation = builtins.getEnv "HOME" != "";
         in
         [ ./home.nix ]
-        ++ importNixFiles ./overrides/users/${username}/home
-        ++ importNixFiles ./overrides/hosts/${hostName}/home
+        ++ importNixFiles ./users/${username}/home
+        ++ importNixFiles ./hosts/${hostName}/home
+        ++ importNixFiles ./hosts/${hostName}/users/${username}/home
         ++ nixpkgs.lib.concatMap (profile: desktopProfiles.${profile}.homeModules) (
           profilesForUser username
         )
@@ -220,8 +221,8 @@
             ./configuration.nix
             ./hosts/${hostName}/hardware-configuration.nix
           ]
-          ++ importNixFiles ./overrides/hosts/${hostName}/system
-          ++ nixpkgs.lib.concatMap (username: importNixFiles ./overrides/users/${username}/system) host.users
+          ++ importNixFiles ./hosts/${hostName}/system
+          ++ nixpkgs.lib.concatMap (username: importNixFiles ./users/${username}/system) host.users
           ++ nixpkgs.lib.concatMap (profile: desktopProfiles.${profile}.systemModules) (profilesForHost host)
           ++ [
             lanzaboote.nixosModules.lanzaboote

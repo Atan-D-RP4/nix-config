@@ -25,6 +25,7 @@ nix/
 ├── flake.nix
 ├── flake.lock                    # pins the flake inputs
 ├── bootstrap.sh                  # first-switch bootstrap for a /etc/nixos layout
+├── migrate.sh                    # helper for the old dotfiles migration
 ├── configuration.nix             # shared NixOS baseline and base/system imports
 ├── kanata.kbd                    # shared keymap for every registered host
 ├── home.nix                      # shared Home Manager defaults and base/home imports
@@ -34,7 +35,8 @@ nix/
 │   ├── system/                    # active system config applied to every host
 │   │   ├── desktop.nix            # shared desktop plumbing (not Niri/greetd)
 │   │   ├── dns.nix
-│   │   └── performance.nix
+│   │   ├── performance.nix
+│   │   └── secure-boot.nix
 │   └── home/                      # active Home Manager config applied to every user
 │       ├── desktop.nix            # shared desktop tools (not DMS)
 │       ├── dev.nix
@@ -44,20 +46,22 @@ nix/
 │       └── terminals.nix
 ├── hosts/
 │   └── nixos-x550jx/
-│       └── hardware-configuration.nix
-├── overrides/
-│   ├── hosts/
-│   │   └── nixos-x550jx/system/
-│   │       └── configuration.nix   # host-only settings
-│   └── users/
-│       └── atan/
-│           ├── system/            # NixOS account settings, auto-imported
-│           └── home/
-│               └── identity.nix
-└── modules/
-    ├── system/niri-session.nix   # reusable Niri session + DMS greeter
-    ├── home/niri-dms.nix         # reusable per-user DMS shell/service
-    └── README.md                 # selected via flake desktopProfiles
+│       ├── hardware-configuration.nix
+│       └── system/
+│           ├── configuration.nix   # host-only settings
+│           ├── mkcert-rootCA.pem
+│           └── zellij-web.nix
+├── modules/
+│   ├── system/niri-session.nix   # reusable Niri session + DMS greeter
+│   ├── home/niri-dms.nix         # reusable per-user DMS shell/service
+│   └── README.md                 # selected via flake desktopProfiles
+└── users/
+    └── atan/
+        ├── system/                # NixOS account settings, auto-imported
+        │   └── account.nix
+        └── home/                  # shared Home Manager settings
+            ├── identity.nix
+            └── zellij-web.nix
 ```
 
 `configuration.nix` owns the portable NixOS settings, including Kanata and
@@ -80,13 +84,15 @@ users**, even users who did not select its Home Manager modules. Each user's
 Home Manager configuration imports only that user's selected profile modules.
 The shared desktop baseline does not unconditionally enable Niri or DMS.
 
-The flake also auto-imports direct, regular `*.nix` files from the registered
-host's `overrides/hosts/<host>/system/` and `.../home/` directories and each
-registered user's `overrides/users/<user>/system/` (NixOS account settings) and
-`.../home/` (Home Manager settings) directories. Discovery is one level only;
-keep NixOS and Home Manager modules in their respective module systems. The
-flake imports host hardware separately. `base/home/dotfiles.nix` retains the
-custom directories and fonts, plus ripgrep and Python startup settings.
+The flake also auto-imports direct, regular `*.nix` files from each registered
+host's `hosts/<host>/system/` and optional `.../home/` directories, and each
+registered user's `users/<user>/system/` (NixOS account settings) and
+`.../home/` (Home Manager settings) directories. Host-specific Home Manager
+modules for one user go under `hosts/<host>/users/<user>/home/`. Discovery is
+one level only; keep NixOS and Home Manager modules in their respective module
+systems. The flake imports host hardware separately. `base/home/dotfiles.nix`
+retains the custom directories and fonts, plus ripgrep and Python startup
+settings.
 
 Currently `atan` selects the sole desktop profile, `niri-dms`, on
 `nixos-x550jx`: it pairs `modules/system/niri-session.nix` (Niri session and
@@ -97,12 +103,13 @@ configured.
 
 Every registered host receives `nix/kanata.kbd` by default; a host needing a
 different layout can override `services.kanata.keyboards.default.config` in a
-host system override using Nix module priorities (for example, `lib.mkForce`).
-The flake currently registers only `nixos-x550jx` and user `atan`. Adding
-override files does not register a new host or user: update the registry in
-`flake.nix` as well. Account settings belong in the user's `system/` override;
-host-only settings and hardware belong in the host's system override and
-`hosts/<host>/hardware-configuration.nix` respectively.
+module under `hosts/<host>/system/` using Nix module priorities (for example,
+`lib.mkForce`). The flake currently registers only `nixos-x550jx` and user
+`atan`. Adding module files does not register a new host or user: update the
+registry in `flake.nix` as well. Account settings belong under
+`users/<user>/system/`; host-only settings and hardware belong under
+`hosts/<host>/system/` and `hosts/<host>/hardware-configuration.nix`,
+respectively.
 
 These are Nix modules, not sequential config files: import order alone does not
 make a later definition win. Options merge according to their types; where a
@@ -193,7 +200,7 @@ existing DMS settings remain outside Nix until explicitly ported.
 
    The script:
 
-    - requires system override modules in `nix/overrides/hosts/$HOST/system/`,
+    - requires system modules in `nix/hosts/$HOST/system/`,
     - adopts `/etc/nixos.orig-*/hardware-configuration.nix` into
      `/etc/nixos/nix/hosts/$HOST/hardware-configuration.nix` when available,
    - makes the tree `root:wheel` with group-write and setgid directories,
@@ -222,22 +229,23 @@ laptop; Kanata's default keymap is shared at `nix/kanata.kbd`. For another
 machine:
 
 - create `nix/hosts/<host>/hardware-configuration.nix` and direct system
-  override modules under `nix/overrides/hosts/<host>/system/`; add host-specific
-  Home Manager modules under `nix/overrides/hosts/<host>/home/` as needed;
+  modules under `nix/hosts/<host>/system/`; add host-wide Home Manager modules
+  under `nix/hosts/<host>/home/` or per-user host-specific modules under
+  `nix/hosts/<host>/users/<user>/home/` as needed;
 - regenerate the hardware file on that machine and adjust host-only settings
   (including `resume_offset` for a different swapfile; see
   [Host specifics](#host-specifics));
 - add the host and its users to the registry in `flake.nix`, assigning each
   user's desired `desktopProfiles`. A user's NixOS account modules go under
-  `nix/overrides/users/<user>/system/`, and Home Manager overrides under
-  `nix/overrides/users/<user>/home/`. Outputs are not auto-discovered, but direct
-  override files are. A host gets only the system desktop profiles requested by
-  its registered users; any resulting greeter session is available to all its
-  local users. To offer another desktop later, define its system and home
-  modules and add it to `desktopProfiles` before selecting it for a user; there
-  is no extra desktop or COSMIC configuration today. If the shared Kanata layout
-  is unsuitable, override its keymap in the host system module using a Nix
-  module priority such as `lib.mkForce`.
+  `nix/users/<user>/system/`, and their shared Home Manager modules under
+  `nix/users/<user>/home/`. Outputs are not auto-discovered, but direct module
+  files are. A host gets only the system desktop profiles requested by its
+  registered users; any resulting greeter session is available to all its local
+  users. To offer another desktop later, define its system and home modules and
+  add it to `desktopProfiles` before selecting it for a user; there is no extra
+  desktop or COSMIC configuration today. If the shared Kanata layout is
+  unsuitable, override its keymap in the host system module using a Nix module
+  priority such as `lib.mkForce`.
 
 ## Everyday workflow
 
@@ -421,7 +429,7 @@ or with `sudo` as appropriate.
   `hardware-configuration.nix`; `resume_offset = 533760` is for this
   machine's swapfile. If the swapfile is recreated, recompute the offset
   (`btrfs inspect-internal map-swapfile -r /swap/swapfile`) and update
-    `overrides/hosts/nixos-x550jx/system/configuration.nix`.
+    `hosts/nixos-x550jx/system/configuration.nix`.
 - **zswap**: lz4 compression, 30% of RAM as the pool limit, `zsmalloc`,
   shrinker enabled, 90% accept threshold. `maxPoolPercent` is a percentage of
   RAM, not an 8 GiB pool size.

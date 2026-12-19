@@ -1,6 +1,6 @@
 # Common NixOS system base configuration shared across hosts.
 #
-# Host-specific settings live under overrides/hosts/<host>/system/; host
+# Host-specific settings live under hosts/<host>/system/; host
 # hardware is imported separately by the flake.
 {
   pkgs,

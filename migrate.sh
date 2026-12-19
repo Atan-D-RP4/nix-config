@@ -108,8 +108,9 @@ log_step3() {
     
     ENV_FILE="$NIX_DIR/extracted-env.nix"
     echo "# Extracted environment variables" > "$ENV_FILE"
-    echo "# Add portable values to base/home/shell.nix, user values to overrides/users/<user>/home/," >> "$ENV_FILE"
-    echo "# or host-only values to overrides/hosts/<host>/home/" >> "$ENV_FILE"
+    echo "# Add portable values to base/home/shell.nix, user values to users/<user>/home/," >> "$ENV_FILE"
+    echo "# host-wide values to hosts/<host>/home/, or host-specific user values to" >> "$ENV_FILE"
+    echo "# hosts/<host>/users/<user>/home/." >> "$ENV_FILE"
     echo "" >> "$ENV_FILE"
     echo "sessionVariables = {" >> "$ENV_FILE"
     
@@ -218,12 +219,12 @@ main() {
     log_info "Review the extracted files in $NIX_DIR"
     log_info "Next steps:"
     log_info "  1. Review extracted-packages.txt and the draft drafts/home/extracted.nix"
-    log_info "  2. Port aliases into base/home/shell.nix or overrides/users/<user>/home/"
-    log_info "  3. Port env vars into base/home/shell.nix, overrides/users/<user>/home/,"
-    log_info "     or overrides/hosts/<host>/home/"
+    log_info "  2. Port aliases into base/home/shell.nix or users/<user>/home/"
+    log_info "  3. Port env vars into base/home/shell.nix, users/<user>/home/,"
+    log_info "     hosts/<host>/home/, or hosts/<host>/users/<user>/home/"
     log_info "  4. Review extracted-dotfiles.nix and port into base/home/dotfiles.nix"
     log_info "  5. Keep system settings in configuration.nix / base/system/ and host-only"
-    log_info "     settings in overrides/hosts/$HOST/system/; verify hosts/$HOST/hardware-configuration.nix"
+    log_info "     settings in hosts/$HOST/system/; verify hosts/$HOST/hardware-configuration.nix"
     log_info "  6. Wire reviewed modules and host in flake.nix, then run:"
     log_info "     sudo nixos-rebuild switch --flake $NIX_DIR#$HOST"
 }

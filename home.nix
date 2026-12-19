@@ -1,7 +1,7 @@
 # Common Home Manager module shared by every user and host.
 #
 # This module defines shared defaults and imports direct base modules from
-# base/home. User and host overrides are imported by flake.nix.
+# base/home. User- and host-specific modules are imported by flake.nix.
 {
   config,
   lib,

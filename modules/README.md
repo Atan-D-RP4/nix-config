@@ -25,7 +25,7 @@ DMS shell and its user service belong to the reusable **Home Manager** module
 available, but the current profile leaves them empty: existing settings files
 stay writable and unmanaged. The host greeter does not imply every user's Home
 Manager profile runs DMS. NixOS account settings are separately auto-imported
-from `overrides/users/<user>/system/`; the current `atan` account lives there.
+from `users/<user>/system/`; the current `atan` account lives there.
 
 To add another desktop later, define reusable system and home modules, register
 them as a new `desktopProfiles` entry, and select that profile for the desired

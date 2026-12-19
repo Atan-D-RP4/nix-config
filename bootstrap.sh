@@ -27,10 +27,10 @@ if [[ ! -f "$REPO/nix/flake.nix" ]]; then
   exit 1
 fi
 
-HOST_SYSTEM_OVERRIDES="$REPO/nix/overrides/hosts/$HOST/system"
-if [[ ! -d "$HOST_SYSTEM_OVERRIDES" ]] || \
-   ! find "$HOST_SYSTEM_OVERRIDES" -maxdepth 1 -type f -name '*.nix' -print -quit | grep -q .; then
-  echo "No system override modules found in $HOST_SYSTEM_OVERRIDES." >&2
+HOST_SYSTEM_MODULES="$REPO/nix/hosts/$HOST/system"
+if [[ ! -d "$HOST_SYSTEM_MODULES" ]] || \
+   ! find "$HOST_SYSTEM_MODULES" -maxdepth 1 -type f -name '*.nix' -print -quit | grep -q .; then
+  echo "No system modules found in $HOST_SYSTEM_MODULES." >&2
   echo "Configure this host in the flake before bootstrapping." >&2
   exit 1
 fi
