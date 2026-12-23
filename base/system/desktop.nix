@@ -1,6 +1,8 @@
 { pkgs, neovim_nightly, ... }: {
   # === Desktop baseline (Wayland) ===
 
+  programs.dconf.enable = true;
+
   # Trackpad support
   services.libinput.enable = true;
 
@@ -42,7 +44,12 @@
   };
 
   security.rtkit.enable = true; # Enable rtkit for real-time scheduling of audio threads (e.g. PipeWire, JACK, etc.).
-  security.polkit.enable = true; # Enable polkit for privilege escalation in GUI apps (e.g. printing, mounting, etc.).
+
+  # Enable polkit for privilege escalation in GUI apps (e.g. printing, mounting, etc.).
+  security.polkit = {
+    enable = true;
+    enablePkexecWrapper = true;
+  };
 
   services.thermald.enable = pkgs.stdenv.hostPlatform.isx86; # Enable thermald on x86 hosts for CPU thermal management.
   services.power-profiles-daemon.enable = true; # Enable power-profiles-daemon for CPU frequency scaling and power management.

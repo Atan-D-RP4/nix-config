@@ -17,7 +17,7 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-    nurpkgs = {
+    nur = {
       url = "github:nix-community/NUR";
       inputs.nixpkgs.follows = "nixpkgs";
     };
@@ -77,6 +77,7 @@
       lanzaboote,
       ...
     }@inputs:
+
     let
       hosts = {
         nixos-x550jx = {
@@ -130,7 +131,6 @@
             nixpkgs-unstable
             nyxpkgs
             nyxpkgs-unstable
-            nurpkgs
             neovim-nightly-overlay
             ;
         in
@@ -138,7 +138,6 @@
           pkgs-unstable = nixpkgs-unstable.legacyPackages.${system};
           nyxpkgs = nyxpkgs.legacyPackages.${system};
           nyxpkgs-unstable = nyxUnstablePkgsFor system;
-          nurpkgs = nixpkgs.legacyPackages.${system}.extend nurpkgs.overlays.default;
           # Upstream's own guidance when the overlay's expected package set
           # differs (26.11 ships libghostty-vt 0.1.0; nightly needs 1.0.2):
           # use the flake's package output instead of overlaying it. This is
@@ -207,14 +206,13 @@
             {
               nixpkgs.overlays = [
                 nix-cachyos-kernel.overlays.pinned
+                inputs.nur.overlays.default
               ];
 
               # Make the flake inputs available as global `nix run` aliases.
               nix.registry = {
-                nixpkgs-unstable.flake = inputs.nixpkgs-unstable;
                 nyxpkgs.flake = inputs.nyxpkgs;
                 nyxpkgs-unstable.flake = inputs.nyxpkgs-unstable;
-                nurpkgs.flake = inputs.nurpkgs;
               };
             }
 
@@ -324,6 +322,9 @@
         };
     in
     {
+      imports = [
+        inputs.nur.modules.nixos.default
+      ];
       homeConfigurations.${defaultUser} = mkHome defaultHost defaultUser;
 
       nixosConfigurations = nixpkgs.lib.mapAttrs (hostName: _: mkHost hostName) hosts;

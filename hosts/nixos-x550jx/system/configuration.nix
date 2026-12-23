@@ -25,7 +25,7 @@
 
   boot = {
     # Custom Secure boot configuration.
-    custom.secureboot.enable = false;
+    custom.secureboot.enable = true;
 
     # UEFI + Systemd-boot (disabled by the Secure Boot module when enabled).
     loader = {

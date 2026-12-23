@@ -13,6 +13,7 @@
     audio.enable = true;
     ioSchedulers.enable = true;
     thp.enable = true;
+    zram.enable = false;
     coredump.enable = true;
     ntsync.enable = true;
     serviceManager.enable = true;

@@ -76,7 +76,7 @@
 
     environment = {
       KITTY = "true";
-      TERMINAL = "kitty";
+      TERMINAL = "kitty --single-instance";
     };
 
     # Home Manager manages Fish integration rather than relying on
